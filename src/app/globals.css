@@ -714,8 +714,9 @@ table.data tr.picked { background: color-mix(in srgb, var(--club) 10%, transpare
 .first-steps li > button { cursor: pointer; }
 .first-steps li > button:hover, .first-steps li > button:focus-visible { border-color: var(--club); }
 .first-steps span { font-size: 12px; color: var(--muted); }
-.nav-reset { margin-top: 8px; font-size: 12px; font-weight: 500; }
-@media (max-width: 860px) { .nav-reset { margin-top: 0; } }
+.nav-guide, .nav-reset { font-size: 12px; font-weight: 500; }
+.nav-guide { margin-top: 8px; }
+@media (max-width: 860px) { .nav-guide { margin-top: 0; } }
 
 /* 세이브 칸 */
 .slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }

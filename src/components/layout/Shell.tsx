@@ -8,6 +8,7 @@ import type { ScreenKey } from '@/state/useGame';
 import { Attr, CondBar, Crest, Icon, clubVars, mean, usePhone, userTeam } from '@/components/shared/ui';
 import EventModal, { eventKey, resultKey } from './EventModal';
 import FarewellModal from './FarewellModal';
+import Tutorial, { tutorialDone } from './Tutorial';
 import type { IconName, ViewProps } from '@/components/shared/ui';
 
 const NAV: { key: ScreenKey; label: string; icon: IconName }[] = [
@@ -32,7 +33,7 @@ const REST_ADVICE = { low: 60, beforeMatch: 75 }; // 이 컨디션 아래에서 
 
 function NextChip({ d }: { d: Today }) {
   const next = d.userMatch ? `오늘 · ${d.userMatch.opponent}` : d.daysToNextMatch == null ? '올해 남은 경기 없음' : `${d.daysToNextMatch}일 후`;
-  return <div className="next-chip"><span>다음 경기</span><b>{next}</b></div>;
+  return <div className="next-chip" data-tour="next"><span>다음 경기</span><b>{next}</b></div>;
 }
 
 const inMatchNow = (S: ViewProps['S']) => Boolean(S.match);
@@ -68,9 +69,14 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
   const popup = !inMatchNow(S) && popupKey != null && popupKey !== closed;
   const farewell = !inMatchNow(S) ? S.farewell : null; // 3학년의 마지막 경기 (경기 결과 화면을 떠난 뒤에 띄운다)
 
+  // 화면 안내: 새 게임의 부임 첫날, 안내를 아직 끝까지(또는 건너뛰어) 본 적이 없으면 저절로 띄운다
+  const [tour, setTour] = useState(() => S.career.year === 1 && S.career.dayIndex === 0 && !S.match && !tutorialDone());
+  const touring = tour && !inMatchNow(S);
+
   // 스페이스: 평소에는 '계속', 경기 중에는 진행/일시정지. 입력 칸이나 버튼에 초점이 있으면 건드리지 않는다.
   const onSpace = useRef<() => void>(() => {});
   onSpace.current = () => {
+    if (touring) return;
     if (S.match) {
       if (!S.match.game.finished) act(S.match.playing ? 'pause' : 'play');
     } else if (S.farewell) {
@@ -113,14 +119,15 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
     <>
       {!d.userMatch && !ceremony && (
         d.daysToNextMatch == null
-          ? <button className="btn ghost" onClick={() => act('auto')} title="올해 경기는 모두 끝났습니다. AI 코치가 학년이 끝나는 날까지 훈련을 맡습니다">졸업식까지 진행</button>
-          : <button className="btn ghost" onClick={() => act('auto')} title="AI 코치가 다음 경기일까지 훈련을 맡습니다">다음 경기까지</button>
+          ? <button className="btn ghost" data-tour="auto" onClick={() => act('auto')} title="올해 경기는 모두 끝났습니다. AI 코치가 학년이 끝나는 날까지 훈련을 맡습니다">졸업식까지 진행</button>
+          : <button className="btn ghost" data-tour="auto" onClick={() => act('auto')} title="AI 코치가 다음 경기일까지 훈련을 맡습니다">다음 경기까지</button>
       )}
       {restAdvice && (
         <button className="btn rest-today" onClick={() => act('restDay')} title="정해 둔 훈련 메뉴는 그대로 두고 오늘 하루만 쉽니다">오늘은 휴식</button>
       )}
       <button
         className={`btn continue ${decision || restAdvice ? 'alert' : ''}`}
+        data-tour="continue"
         onClick={() => (decision ? setClosed(null) : act('proceed'))}
         title={decision ? '"오늘의 결정"을 먼저 골라야 하루가 넘어갑니다. 누르면 결정 창을 다시 엽니다' : restAdvice ? '컨디션이 낮으면 훈련 효율이 떨어지고 다치기 쉬우며, 경기력도 떨어집니다. 훈련 화면에서 휴식을 고를 수 있습니다. (단축키: 스페이스)' : '단축키: 스페이스'}
       >
@@ -137,7 +144,7 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
           <Crest name={team.name} size={34} />
           <div><b>{team.name}</b><span>{phone ? c.prefecture : `${c.prefecture} · 학교 수준 ${team.prestige}`}</span></div>
         </div>
-        <div className="hdr-date">
+        <div className="hdr-date" data-tour="date">
           <b>{d ? `${d.year}년차 · ${d.day}일째` : '캠페인 종료'}</b>
           <span>{d ? d.phase : `${c.year}년차`}</span>
         </div>
@@ -147,7 +154,12 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
         <div className="hdr-act">{actions}</div>
         {/* 휴대폰: 받은 소식은 탭 대신 머리띠의 아이콘으로 */}
         {!inMatch && (
-          <button className={`hdr-inbox m-only ${S.screen === 'inbox' && !S.schoolId ? 'on' : ''}`} aria-label={unread ? `받은 소식, 읽지 않은 소식 ${unread}건` : '받은 소식'} onClick={() => act('screen', 'inbox')}>
+          <button className="hdr-inbox hdr-guide m-only" data-tour="guide" aria-label="화면 안내 다시 보기" onClick={() => setTour(true)}>
+            <Icon name="help" />
+          </button>
+        )}
+        {!inMatch && (
+          <button className={`hdr-inbox m-only ${S.screen === 'inbox' && !S.schoolId ? 'on' : ''}`} data-tour="inbox" aria-label={unread ? `받은 소식, 읽지 않은 소식 ${unread}건` : '받은 소식'} onClick={() => act('screen', 'inbox')}>
             <Icon name="inbox" />
             {unread > 0 && <i className="badge">{unread > 9 ? '9+' : unread}</i>}
           </button>
@@ -162,7 +174,7 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
             <div><b>{team.name}</b><span>{c.prefecture} · <span className="nowrap">학교 수준 {team.prestige}</span></span></div>
           </div>
           {NAV.map((n) => (
-            <button key={n.key} className={`nav-item ${n.key === 'leaders' ? 'sep' : ''} ${S.screen === n.key && !S.schoolId ? 'on' : ''}`} onClick={() => act('screen', n.key)}>
+            <button key={n.key} data-tour={n.key} className={`nav-item ${n.key === 'leaders' ? 'sep' : ''} ${S.screen === n.key && !S.schoolId ? 'on' : ''}`} onClick={() => act('screen', n.key)}>
               <Icon name={n.icon} />{n.label}
               {n.key === 'inbox' && unread > 0 && <span className="badge">{unread}</span>}
             </button>
@@ -172,7 +184,8 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
             <div className="row"><span>컨디션 {cond}</span><CondBar value={cond} /></div>
           </div>
           {/* 게임을 나가는 버튼이라 "계속" 옆이 아니라 메뉴 맨 끝에 둔다 */}
-          <button className="nav-item nav-reset" title="지금 게임은 그대로 저장됩니다. 표지에서 다른 칸의 게임을 이어 하거나 새 게임을 시작할 수 있습니다." onClick={() => act('menu')}><Icon name="back" />표지로 나가기</button>
+          <button className="nav-item nav-guide" data-tour="guide" onClick={() => setTour(true)}><Icon name="help" />화면 안내 보기</button>
+          <button className="nav-item nav-reset" data-tour="exit" title="지금 게임은 그대로 저장됩니다. 표지에서 다른 칸의 게임을 이어 하거나 새 게임을 시작할 수 있습니다." onClick={() => act('menu')}><Icon name="back" />표지로 나가기</button>
         </nav>
       )}
 
@@ -182,7 +195,7 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
           {actions && <div className="dock-act">{actions}</div>}
           <nav className="tabbar" aria-label="아래쪽 메뉴">
             {TABS.map((n) => (
-              <button key={n.key} className={S.screen === n.key && !S.schoolId ? 'on' : ''} onClick={() => act('screen', n.key)}>
+              <button key={n.key} data-tour={n.key} className={S.screen === n.key && !S.schoolId ? 'on' : ''} onClick={() => act('screen', n.key)}>
                 <Icon name={n.icon} /><span>{n.label}</span>
               </button>
             ))}
@@ -205,9 +218,11 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
         {children}
       </div>
       {/* 은퇴 창이 먼저다: 닫고 나면 그날 아침의 결정 창이 이어서 뜬다 */}
-      {farewell
-        ? <FarewellModal f={farewell} onClose={() => act('dismissFarewell')} />
-        : popup && <EventModal S={S} act={act} onClose={() => setClosed(popupKey)} />}
+      {touring
+        ? <Tutorial team={team.name} onClose={() => setTour(false)} />
+        : farewell
+          ? <FarewellModal f={farewell} onClose={() => act('dismissFarewell')} />
+          : popup && <EventModal S={S} act={act} onClose={() => setClosed(popupKey)} />}
     </div>
   );
 }

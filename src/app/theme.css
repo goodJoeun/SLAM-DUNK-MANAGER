@@ -834,8 +834,9 @@ i, em { font-style: normal; }
   .sidebar .nav-item.sep::after { content: ""; position: absolute; left: 6px; right: 6px; top: -9px; border-top: 1px solid rgb(255 255 255 / 0.16); }
   .sidebar .side-foot { margin: auto 12px 0; padding: 14px 14px 8px; border-top: 1px solid rgb(255 255 255 / 0.16); color: rgb(255 255 255 / 0.86); }
   .sidebar .side-foot .cond { background: rgb(0 0 0 / 0.35); }
-  .sidebar .nav-reset { margin-top: 2px; font-size: 12.5px; font-weight: 600; color: rgb(255 255 255 / 0.78); }
-  .sidebar .nav-reset svg { width: 16px; height: 16px; }
+  .sidebar .nav-guide { margin-top: 6px; }
+  .sidebar .nav-guide, .sidebar .nav-reset { font-size: 12.5px; font-weight: 600; color: rgb(255 255 255 / 0.78); }
+  .sidebar .nav-guide svg, .sidebar .nav-reset svg { width: 16px; height: 16px; }
 }
 
 /* ---------- 읽기 쉬움 점검 (명암 대비·크기) ----------
@@ -930,4 +931,42 @@ i, em { font-style: normal; }
   .rs-compact { width: 100%; table-layout: auto; }
   .rs-compact th, .rs-compact td { padding-inline: 6px; text-align: center; }
   .rs-compact th.l, .rs-compact td.l { padding-left: 12px; text-align: left; }
+}
+
+/* ---------- 화면 안내: 버튼을 하나씩 비추는 설명 창 ---------- */
+.tour { position: fixed; inset: 0; z-index: 70; }
+.tour-block { position: absolute; inset: 0; } /* 안내 중에는 뒤쪽 화면을 누를 수 없다 */
+.tour-dim { position: absolute; inset: 0; background: rgb(3 5 10 / 0.68); animation: tour-fade 0.2s ease-out; }
+.tour-hole {
+  position: fixed; border-radius: 10px; pointer-events: none;
+  box-shadow: 0 0 0 9999px rgb(3 5 10 / 0.68), 0 0 0 2px var(--gold), 0 0 22px 4px rgb(255 201 60 / 0.45);
+  transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;
+  animation: tour-pulse 1.8s ease-in-out infinite;
+}
+.tour-card {
+  position: fixed; display: grid; gap: 8px; width: min(340px, calc(100vw - 32px)); padding: 16px 18px 14px;
+  border: 1px solid var(--gold); border-radius: 12px; background: var(--panel);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.55); transition: top 0.25s ease, left 0.25s ease;
+}
+.tour-card h2 { margin: 0; font-size: 18px; line-height: 1.35; }
+.tour-card p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--muted); word-break: keep-all; }
+.tour-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tour-skip { border: 0; background: none; padding: 4px 2px; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.tour-skip:hover { color: var(--text); text-decoration: underline; }
+.tour-foot { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.tour-dots { display: flex; flex-wrap: wrap; gap: 4px; margin-right: auto; }
+.tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.tour-dots i.done { background: color-mix(in srgb, var(--gold) 45%, var(--line)); }
+.tour-dots i.on { width: 16px; border-radius: 3px; background: var(--gold); }
+@keyframes tour-fade { from { opacity: 0; } }
+@keyframes tour-pulse {
+  50% { box-shadow: 0 0 0 9999px rgb(3 5 10 / 0.68), 0 0 0 3px var(--gold), 0 0 30px 8px rgb(255 201 60 / 0.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-hole, .tour-card { transition: none; animation: none; }
+  .tour-dim { animation: none; }
+}
+@media (max-width: 860px) {
+  .tour-card p { font-size: 14.5px; }
+  .tour-skip { min-height: 40px; padding-inline: 8px; font-size: 13.5px; }
 }
