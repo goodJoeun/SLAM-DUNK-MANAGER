@@ -132,8 +132,8 @@ console.log('\n  최선의 감독이 고른 전술 (자주 나온 순):');
 for (const [k, n] of Object.entries(bestPicks).sort((a, b) => b[1] - a[1]).slice(0, 8)) console.log(`    ${k} ${n}회`);
 
 // ---------- 2) 원작 학교 대진 ----------
-console.log(`\n[2] 원작 학교 대진 (1년차 시작 시점) · 평가 ${ORIGINAL_EVAL}경기`);
-const career = createCareer({ seed: 1, dataset: 'original' });
+console.log(`\n[2] 원작 학교 대진 (원작 시점) · 평가 ${ORIGINAL_EVAL}경기`);
+const career = createCareer({ seed: 1, dataset: 'original', originYear: 1 });
 const byName = (name: string) => Object.values(career.teams).find((t) => t.name === name)!;
 const rng = makeRng(77);
 const sanno = buildSchool(rng, career, DATASETS.original.nationals[0]);
@@ -169,7 +169,7 @@ for (const opp of opponents) {
     }
     console.log(`  ${(diff / M).toFixed(1).padStart(9)} | ${sums.map((x) => pct(x / M)).join(' | ')}`);
   }
-  const career = createCareer({ seed: 1, dataset: 'original' });
+  const career = createCareer({ seed: 1, dataset: 'original', originYear: 1 });
   const byName = (name: string) => Object.values(career.teams).find((t) => t.name === name)!;
   const rng = makeRng(77);
   const sanno = buildSchool(rng, career, DATASETS.original.nationals[0]);

@@ -1,7 +1,8 @@
 import { Fragment, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { PROGRAMS, SCHOOL, teamOverall } from '@/game/team/school';
-import { RECRUITING, SEASON, prospectsOf, recruitChance } from '@/game/career/season';
+import { RECRUITING, campaignYears, prospectsOf, recruitChance } from '@/game/career/season';
+import { originalsEntering } from '@/game/team/dataset';
 import { overall } from '@/game/match/engine';
 import { TRAITS, moraleLabel, moraleOf, traitOf } from '@/game/team/people';
 import type { Career, Player, RatingKey, TrendPoint } from '@/game/types';
@@ -23,7 +24,7 @@ type View = keyof typeof VIEWS;
 function RecruitPanel({ c, act }: { c: Career; act: Act }) {
   const phone = usePhone();
   const team = userTeam(c);
-  if (c.year >= SEASON.campaignYears) {
+  if (c.year >= campaignYears(c)) {
     // 마지막 해에는 뽑을 신입생이 없으므로, 임기 중에 들어온 선수들이 얼마나 컸는지 돌아본다
     const mine = team.players.filter((p) => p.joined).sort((a, b) => b.year - a.year || overall(b) - overall(a));
     return (
@@ -44,7 +45,7 @@ function RecruitPanel({ c, act }: { c: Career; act: Act }) {
                       <td className="l name">{p.name}</td>
                       <td className="c">{p.year}</td>
                       <td className="l">
-                        {p.joined!.scouted ? <span className="pill good">영입 성공</span> : p.joined!.star ? <span className="pill warn">특급 신입생</span> : <span className="muted">일반 입학</span>}
+                        {p.fixed ? <span className="pill">원작 선수</span> : p.joined!.scouted ? <span className="pill good">영입 성공</span> : p.joined!.star ? <span className="pill warn">특급 신입생</span> : <span className="muted">일반 입학</span>}
                       </td>
                       <td><Attr v={p.joined!.ovr} /></td>
                       <td><Attr v={now} /></td>
@@ -64,6 +65,7 @@ function RecruitPanel({ c, act }: { c: Career; act: Act }) {
   const prospects = [...prospectsOf(c)].sort((a, b) => overall(b.player) - overall(a.player));
   const leaving = team.players.filter((p) => p.year >= 3);
   const staying = team.players.filter((p) => p.year < 3);
+  const originals = originalsEntering(c, team, c.year + 1); // 내년에 입학이 정해진 원작 선수
   return (
     <>
       <Panel title="신입생 스카우트" flush action={<span className="hint">영입 목표 {targets.length}/{RECRUITING.maxTargets}명</span>}>
@@ -113,7 +115,10 @@ function RecruitPanel({ c, act }: { c: Career; act: Act }) {
         )}
       </Panel>
       <Panel title="내년 선수단 전망">
-        <p className="muted">3학년 {leaving.length}명이 졸업하고 신입생 {SCHOOL.classSize}명이 들어옵니다. 남는 선수의 포지션별 인원:</p>
+        <p className="muted">
+          3학년 {leaving.length}명이 졸업하고 신입생 {Math.max(SCHOOL.classSize, originals.length)}명 안팎이 들어옵니다.
+          {originals.length > 0 && <> 원작 선수 <b>{originals.map((p) => p.name).join(', ')}</b>의 입학이 정해져 있습니다.</>} 남는 선수의 포지션별 인원:
+        </p>
         <div className="row" style={{ gap: 16, flexWrap: 'wrap' }}>
           {[1, 2, 3, 4, 5].map((pos) => <span key={pos} className="row" style={{ gap: 6 }}><PosBadge pos={pos} /><b>{staying.filter((p) => p.pos === pos).length}명</b></span>)}
         </div>

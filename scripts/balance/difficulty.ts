@@ -1,4 +1,4 @@
-// 학교별 체감 난이도: 각 학교를 맡아 3년 임기를 감독 수준별로 자동 진행하고 성적을 잰다 (원작 데이터).
+// 학교별 체감 난이도: 각 학교를 맡아 임기 끝까지 감독 수준별로 자동 진행하고 성적을 잰다 (원작 데이터).
 //   node scripts/balance/difficulty.ts run [현 이름=기본 현] [시드 수=3] [학교 순번 시작=0] [끝=15]   -> 캠페인마다 JSON 한 줄
 //   node scripts/balance/difficulty.ts report 결과파일...                                          -> 학교별 표
 // 감독 수준
@@ -101,7 +101,7 @@ function report(files: string[]) {
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const pct = (x: number) => `${Math.round(100 * x)}%`.padStart(4);
   for (const pref of [...new Set(rows.map((r) => r.pref))]) {
-    console.log(`\n=== ${pref} ===  (학교: 전력 순위·시작 전력 / 수준별: 공식전 승률 · 목표 달성률 · 1년차 달성률 · 전국 진출(연 3개 대회 중) · 전국 우승(3년 합) · 3년 뒤 전력 · 최종 신임)`);
+    console.log(`\n=== ${pref} ===  (학교: 전력 순위·시작 전력 / 수준별: 공식전 승률 · 목표 달성률 · 1년차 달성률 · 전국 진출(연 3개 대회 중) · 전국 우승(임기 합) · 임기 말 전력 · 최종 신임)`);
     const teams = [...new Set(rows.filter((r) => r.pref === pref).map((r) => r.team))];
     const info = (t: string) => rows.find((r) => r.pref === pref && r.team === t)!;
     for (const t of teams.sort((a, b) => info(a).rank - info(b).rank)) {
@@ -112,7 +112,7 @@ function report(files: string[]) {
         if (!rs.length) continue;
         const ys = rs.flatMap((r) => r.years);
         const ow = ys.reduce((a, y) => a + y.ow, 0); const ol = ys.reduce((a, y) => a + y.ol, 0);
-        console.log(`     ${level.padEnd(7)} 공식전 ${pct(ow / (ow + ol))} · 목표 ${pct(mean(ys.map((y) => (y.grade > 0 ? 1 : 0))))} (초과 ${pct(mean(ys.map((y) => (y.grade === 2 ? 1 : 0))))}, 크게 미달 ${pct(mean(ys.map((y) => (y.grade === -2 ? 1 : 0))))}) · 1년차 ${pct(mean(rs.map((r) => (r.years[0].grade > 0 ? 1 : 0))))} · 전국 진출 연 ${mean(ys.map((y) => y.national)).toFixed(1)}회 · 우승 ${mean(rs.map((r) => r.years.reduce((a, y) => a + y.titles, 0))).toFixed(1)}회 · 3년차 전력 ${mean(rs.map((r) => r.years[2].ovr)).toFixed(0)} · 신임 ${mean(rs.map((r) => r.years[2].trust)).toFixed(0)}`);
+        console.log(`     ${level.padEnd(7)} 공식전 ${pct(ow / (ow + ol))} · 목표 ${pct(mean(ys.map((y) => (y.grade > 0 ? 1 : 0))))} (초과 ${pct(mean(ys.map((y) => (y.grade === 2 ? 1 : 0))))}, 크게 미달 ${pct(mean(ys.map((y) => (y.grade === -2 ? 1 : 0))))}) · 1년차 ${pct(mean(rs.map((r) => (r.years[0].grade > 0 ? 1 : 0))))} · 전국 진출 연 ${mean(ys.map((y) => y.national)).toFixed(1)}회 · 우승 ${mean(rs.map((r) => r.years.reduce((a, y) => a + y.titles, 0))).toFixed(1)}회 · 임기 말 전력 ${mean(rs.map((r) => r.years[r.years.length - 1].ovr)).toFixed(0)} · 신임 ${mean(rs.map((r) => r.years[r.years.length - 1].trust)).toFixed(0)}`);
       }
     }
   }

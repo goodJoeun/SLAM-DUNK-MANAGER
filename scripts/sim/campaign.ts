@@ -1,7 +1,7 @@
 // 사용법:
-//   node scripts/sim/campaign.ts [시드]   -> 3년 캠페인을 자동 진행하며 내 팀 위주로 출력
+//   node scripts/sim/campaign.ts [시드]   -> 캠페인을 끝까지 자동 진행하며 내 팀 위주로 출력
 //   node scripts/sim/campaign.ts check    -> 성장 속도·훈련 방침·경기 개입 검증
-import { createCareer, today, playDay, prepareUserMatch, leaders } from '../../src/game/career/season.ts';
+import { campaignYears, createCareer, today, playDay, prepareUserMatch, leaders } from '../../src/game/career/season.ts';
 import { teamOverall, PROGRAMS } from '../../src/game/team/school.ts';
 import { overall } from '../../src/game/match/engine.ts';
 import type { DayDecision } from '../../src/game/career/season.ts';
@@ -172,14 +172,14 @@ function check() {
     console.log(`\n[집중 훈련] 1년 내내 슈팅만 (1학년 ${p.name}): 3점슛 ${before.tp}→${p.ratings.tp}, 미들슛 ${before.mid}→${p.ratings.mid}, 드리블 ${before.drb}→${p.ratings.drb}, 힘 ${before.str}→${p.ratings.str}`);
   }
 
-  // 3) 3년 뒤 지역 전체 전력
+  // 3) 임기를 마친 뒤 지역 전체 전력
   {
     const first = createCareer({ seed: 4 });
     const start = first.regionIds.map((id) => teamOverall(first.teams[id]));
     const { state, totals } = runCampaign(4, policy('normal', 55), false);
     const end = state.regionIds.map((id) => teamOverall(state.teams[id]));
     const mean = (xs: number[]) => (xs.reduce((s, x) => s + x, 0) / xs.length).toFixed(1);
-    console.log(`\n[3년 뒤] 지역 평균 전력: 시작 ${mean(start)} → 3년차 말 ${mean(end)} (최강 ${Math.max(...end)}, 최약 ${Math.min(...end)}) · 내 팀 ${teamOverall(me(state))} · 총 ${totals.days}일 ${totals.matches}경기`);
+    console.log(`\n[${campaignYears(state)}년 뒤] 지역 평균 전력: 시작 ${mean(start)} → ${campaignYears(state)}년차 말 ${mean(end)} (최강 ${Math.max(...end)}, 최약 ${Math.min(...end)}) · 내 팀 ${teamOverall(me(state))} · 총 ${totals.days}일 ${totals.matches}경기`);
   }
 
   // 4) 경기 개입: 쿼터 사이에 멈춰서 교체·작전 타임·전술 변경
@@ -215,6 +215,6 @@ if (process.argv[2] === 'check') {
 } else {
   const { state, totals } = runCampaign(Number(process.argv[2] ?? 1), policy('normal', 55), true);
   console.log(`\n캠페인 종료: ${totals.days}일 · ${totals.matches}경기(공식전 ${totals.official}) ${totals.wins}승 · 능력치 상승 ${totals.growth}회 · 부상 ${totals.injuries}건`);
-  for (let y = 1; y <= 3; y++) console.log(`${y}년차:`, state.results.filter((r) => r.year === y).map((r) => r.userFinish).join(' / '));
+  for (let y = 1; y <= campaignYears(state); y++) console.log(`${y}년차:`, state.results.filter((r) => r.year === y).map((r) => r.userFinish).join(' / '));
   console.log('마지막 해 지역 득점 순위:', leaders(state, 'pts', 3).map((s) => `${s.name}(${s.team}) ${s.avg.toFixed(1)}`).join(', '));
 }

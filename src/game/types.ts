@@ -71,6 +71,7 @@ export interface Team {
   players: Player[];
   tactics: Partial<Tactics>;
   lineup?: (string | null)[]; // 감독이 직접 정한 선발: 포지션 1~5 자리의 선수 id. 없으면 매일 자동으로 정한다
+  incoming?: PlayerSpec[]; // 아직 입학하지 않은 원작 선수 (원작 시점보다 앞서 시작한 캠페인). 입학하는 해에 신입생으로 들어온다
 }
 
 // 경기 엔진의 입력. Team은 그대로 넣을 수 있고, 임시 생성 팀(generateTeam)은 id 없이도 된다.
@@ -371,6 +372,9 @@ export interface Career {
   counter: number;
   nextId: number;
   year: number;
+  // 임기(년)와, 원작 시점(데이터 파일의 학년 기준)이 몇 년차인가. 예전 저장에는 없다: 그때는 원작 시점에 부임하는 3년 임기였다
+  years?: number;
+  originYear?: number;
   finished: boolean;
   dataset: DatasetKey | null;
   nameStyle: NameStyle | null;

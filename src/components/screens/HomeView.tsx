@@ -1,4 +1,4 @@
-import { PREPARATION, SEASON, knownOpponents, seasonGoal, today, userHasBye, userMatchDays, RECRUITING } from '@/game/career/season';
+import { PREPARATION, SEASON, campaignYears, knownOpponents, seasonGoal, today, userHasBye, userMatchDays, RECRUITING } from '@/game/career/season';
 import { PROGRAMS, INTENSITY, teamOverall } from '@/game/team/school';
 import type { Career, Team, Today } from '@/game/types';
 import type { Act, PlayingState } from '@/state/useGame';
@@ -213,7 +213,7 @@ function EndView({ S, act }: ViewProps) {
   const titles = c.results.filter((r) => r.userFinish.endsWith('우승')).length;
   return (
     <div className="page">
-      <PageTitle title="3년의 기록" sub={`${team.name} · 캠페인 종료`}>
+      <PageTitle title={`${campaignYears(c)}년의 기록`} sub={`${team.name} · 캠페인 종료`}>
         <button className="btn primary" title="이 기록은 세이브 칸에 남습니다" onClick={() => act('menu')}>표지로 나가기</button>
       </PageTitle>
       <div className="kv">
@@ -340,7 +340,7 @@ export default function HomeView({ S, act }: ViewProps) {
               {' · '}교장의 신임 {goal.trust}
             </span>
           </div>
-          {c.year < SEASON.campaignYears && (
+          {c.year < campaignYears(c) && (
             <div className="notice click" style={{ marginTop: 8, cursor: 'pointer' }} onClick={() => act('recruit')}>
               <b>신입생 스카우트</b> · 영입 목표 {targets}/{RECRUITING.maxTargets}명<br />
               <span className="muted">{targets < RECRUITING.maxTargets ? (phone ? '내년에 데려올 선수를 정하세요.' : '중학 유망주 중 데려올 선수를 정하세요. 학년이 바뀔 때 결과가 나옵니다.') : '학년이 바뀔 때 영입 결과가 나옵니다.'}</span>

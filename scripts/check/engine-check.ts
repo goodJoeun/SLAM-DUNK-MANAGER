@@ -6,7 +6,7 @@ import { teamOverall } from '../../src/game/team/school.ts';
 import type { Tactics, Team } from '../../src/game/types.ts';
 
 const N = 400;
-const state = createCareer({ seed: 11, dataset: 'original' });
+const state = createCareer({ seed: 11, dataset: 'original', originYear: 1 });
 const teams = state.regionIds.map((id) => state.teams[id]);
 const byName = (name: string) => teams.find((t) => t.name === name)!;
 const fmt = (x: number, d = 1) => x.toFixed(d);

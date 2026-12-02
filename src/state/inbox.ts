@@ -5,7 +5,8 @@ import { scoutReport } from '@/game/coach/scouting';
 import { reviewMatch } from '@/game/match/review';
 import type { ScoutSection } from '@/game/coach/scouting';
 import { PROGRAMS, INTENSITY, teamOverall } from '@/game/team/school';
-import { PREPARATION, RECRUITING, SEASON, prospectsOf, recruitChance, seasonGoal, today } from '@/game/career/season';
+import { PREPARATION, RECRUITING, campaignYears, prospectsOf, recruitChance, seasonGoal, today } from '@/game/career/season';
+import { originalsEntering } from '@/game/team/dataset';
 import type { BoxTeam, Career, CompetitionResult, DayReport, Farewell, GrowthEvent, InjuryEvent, YearReview } from '@/game/types';
 
 export type MessageKind = 'welcome' | 'match' | 'training' | 'round' | 'competition' | 'injury' | 'season' | 'scout' | 'event';
@@ -28,6 +29,7 @@ export interface PlayerNote {
   potential?: number;
   scouted?: boolean; // 영입 목표로 정해 데려온 신입생
   star?: boolean; // 특급 신입생
+  original?: boolean; // 원작 선수 (원작 시점 전에 부임하면 입학하는 해에 들어온다)
 }
 
 export interface Message {
@@ -79,7 +81,7 @@ export function welcomeMessage(career: Career): MessageDraft {
     year: d?.year ?? 1, day: d?.day ?? 1, phase: d?.phase ?? '',
     kind: 'welcome', from: '교장',
     title: `${team.name} 농구부 감독 부임을 환영합니다`,
-    summary: `${career.prefecture}에서 3년 동안 팀을 이끌어 주세요.`,
+    summary: `${career.prefecture}에서 ${campaignYears(career)}년 동안 팀을 이끌어 주세요.`,
     body: [
       `${team.name} 농구부를 맡아 주셔서 감사합니다. 학교의 기대 수준은 ${team.prestige}입니다.`,
       '매일 훈련 메뉴를 정하고, 경기 날에는 벤치에서 직접 지휘하거나 코치진에게 맡길 수 있습니다.',
@@ -93,6 +95,7 @@ export function welcomeMessage(career: Career): MessageDraft {
 export function recruitMessage(career: Career): MessageDraft {
   const d = today(career);
   const best = [...prospectsOf(career)].sort((a, b) => overall(b.player) - overall(a.player))[0];
+  const originals = originalsEntering(career, career.teams[career.userTeamId], career.year + 1); // 내년에 입학이 정해진 원작 선수
   return {
     year: d?.year ?? career.year, day: d?.day ?? 1, phase: d?.phase ?? '',
     kind: 'welcome', from: '코치진',
@@ -101,6 +104,7 @@ export function recruitMessage(career: Career): MessageDraft {
     body: [
       `내년에 입학할 중학 유망주 ${prospectsOf(career).length}명을 추렸습니다. 이 중 ${RECRUITING.maxTargets}명까지 영입 목표로 정할 수 있습니다.`,
       best ? `가장 눈에 띄는 선수는 ${best.player.name}(종합 ${overall(best.player)})이고, 지금 우리 학교로 올 가능성은 ${Math.round(recruitChance(career, best) * 100)}%입니다.` : '',
+      originals.length ? `내년에는 ${originals.map((p) => p.name).join(', ')}도 우리 학교에 입학합니다. 이 선수들은 영입 목표로 정하지 않아도 들어옵니다.` : '',
       '학교 수준이 높고 교장의 신임이 클수록 잘 옵니다. 결과는 학년이 바뀔 때 나오고, 목표로 정하지 않은 자리는 코치가 부족한 포지션 위주로 채웁니다.',
       '선수단 화면의 "신입생 스카우트" 탭이나 홈의 팀 상태에서 정할 수 있습니다.',
     ].filter(Boolean),
@@ -116,7 +120,7 @@ const euro = (word: string) => {
 export const farewellLead = (f: Farewell) =>
   `${f.finish ? `${euro(f.finish)} ` : ''}올해 일정을 모두 마쳤습니다. 3학년 ${f.players.length}명이 유니폼을 벗습니다.`;
 export const farewellNext = (f: Farewell) => (f.final
-  ? '감독님의 3년 임기도 이 경기와 함께 끝났습니다.'
+  ? `감독님의 ${f.year}년 임기도 이 경기와 함께 끝났습니다.`
   : f.daysLeft > 0
     ? `졸업식까지 남은 ${f.daysLeft}일 동안 3학년은 팀 훈련에서 빠지고, 1·2학년이 새 팀을 준비합니다.`
     : '곧 졸업식이 열리고, 새 학년이 시작됩니다.');
@@ -240,7 +244,7 @@ export function buildMessages(
 
   // 학년이 끝나기 2주 전인데 영입 목표가 비어 있으면 한 번 알려 준다
   const left = career.calendar.length - career.dayIndex;
-  if (!r.yearEnd && left === RECRUIT_REMINDER && career.year < SEASON.campaignYears && (career.recruitTargets?.length ?? 0) < RECRUITING.maxTargets) {
+  if (!r.yearEnd && left === RECRUIT_REMINDER && career.year < campaignYears(career) && (career.recruitTargets?.length ?? 0) < RECRUITING.maxTargets) {
     const n = career.recruitTargets?.length ?? 0;
     out.push({
       ...when, kind: 'welcome', from: '코치진',
@@ -258,8 +262,8 @@ export function buildMessages(
     if (y.final) {
       out.push({
         ...when, kind: 'season', from: '교장',
-        title: '3년의 임기를 마쳤습니다',
-        summary: '그동안 수고 많으셨습니다. 지난 3년의 기록을 확인해 보세요.',
+        title: `${y.year}년의 임기를 마쳤습니다`,
+        summary: `그동안 수고 많으셨습니다. 지난 ${y.year}년의 기록을 확인해 보세요.`,
         final: true, results: career.results, yearReview: y.review,
       });
     } else {
@@ -279,11 +283,11 @@ export function buildMessages(
         ...newYear, kind: 'season', from: '코치진',
         title: `${y.year + 1}년차 시작 — 신입생 ${y.recruits.length}명이 입학했습니다`,
         summary: `신입생 ${y.recruits.length}명${y.scouted?.length || y.missed?.length ? ` · 영입 목표 ${y.scouted?.length ?? 0}명 성공${y.missed?.length ? `, ${y.missed.length}명 실패` : ''}` : ''}`,
-        recruits: y.recruits.map((p) => ({ name: p.name, pos: p.pos, ovr: overall(p), potential: p.potential, scouted: y.scouted?.includes(p.id), star: y.stars?.includes(p.id) })),
+        recruits: y.recruits.map((p) => ({ name: p.name, pos: p.pos, ovr: overall(p), potential: p.potential, scouted: y.scouted?.includes(p.id), star: y.stars?.includes(p.id), original: p.fixed })),
         starChance: y.starChance,
         missed: y.missed?.map((p) => ({ name: p.name, pos: p.pos, ovr: overall(p), potential: p.potential })),
       });
-      if (career.year < SEASON.campaignYears) out.push(recruitMessage(career));
+      if (career.year < campaignYears(career)) out.push(recruitMessage(career));
       out.push({
         ...newYear, kind: 'season', from: '교장',
         title: `${y.year + 1}년차 목표: ${seasonGoal(career).label}`,

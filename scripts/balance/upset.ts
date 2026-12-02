@@ -1,5 +1,5 @@
 // 사용법: node scripts/balance/upset.ts [전술 고르기 경기 수=80] [평가 경기 수=600]
-// 약팀 감독이 잘 준비하면 강팀을 얼마나 잡을 수 있는지 잰다 (원작 데이터, 1년차 시작 시점의 약팀 대 강팀 대진).
+// 약팀 감독이 잘 준비하면 강팀을 얼마나 잡을 수 있는지 잰다 (원작 데이터, 원작 시점에 부임한 1년차의 약팀 대 강팀 대진).
 //   방치: AI 감독이 고른 전술 그대로, 상대 분석 없음
 //   조언: 코치 조언(상대 분석 3일)대로 + 준비 보너스
 //   최선: 전술 60가지 + 에이스·집중 마크를 연습 경기로 고른 뒤 새 경기로 평가 (+ 준비 보너스)
@@ -14,7 +14,7 @@ const PICK = Number(process.argv[2] ?? 80);
 const EVAL = Number(process.argv[3] ?? 600);
 if (process.env.TUNE) for (const [k, v] of Object.entries(JSON.parse(process.env.TUNE))) { const T = TUNING as unknown as Record<string, unknown>; T[k] = typeof v === 'object' ? { ...(T[k] as object), ...(v as object) } : v; }
 const PREP = Number(process.env.PREP ?? PREPARATION.perDay * PREPARATION.maxDays);
-const state = createCareer({ seed: 11, dataset: 'original' });
+const state = createCareer({ seed: 11, dataset: 'original', originYear: 1 });
 const byName = (name: string) => Object.values(state.teams).find((t) => t.name === name)!;
 const F: Focus[] = ['balanced', 'inside', 'outside', 'spread'];
 const D: Defense[] = ['man', 'zone', 'press', 'switch', 'drop'];

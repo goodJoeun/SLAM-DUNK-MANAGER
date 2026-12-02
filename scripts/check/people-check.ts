@@ -1,5 +1,5 @@
 // 사용법: node scripts/check/people-check.ts
-// 성격·사기·사건이 3년 캠페인 동안 탈 없이 돌아가는지 본다: 사건 빈도와 종류, 사기의 범위, 선택에 따른 차이.
+// 성격·사기·사건이 캠페인 동안 탈 없이 돌아가는지 본다: 사건 빈도와 종류, 사기의 범위, 선택에 따른 차이.
 import { createCareer, today, playDay } from '../../src/game/career/season.ts';
 import { describeEvent, moraleOf, resolveEvent, teamMorale, traitOf, TRAITS } from '../../src/game/team/people.ts';
 import type { IntensityKey } from '../../src/game/types.ts';

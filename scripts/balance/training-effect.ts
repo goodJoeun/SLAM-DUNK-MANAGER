@@ -13,7 +13,7 @@ import type { Composites, IntensityKey, ProgramKey, RatingKey, Team } from '../.
 const N = Number(process.argv[2] ?? 1000);
 const DAYS = 58; // 한 해의 훈련일 수 (SEASON.calendar의 T)
 const TACTICS = { focus: 'balanced', defense: 'man', pace: 0, keyPlayerId: null, denyPlayerId: null } as const;
-const career = createCareer({ seed: 11, dataset: 'original' });
+const career = createCareer({ seed: 11, dataset: 'original', originYear: 1 });
 const pick = (name: string) => structuredClone(Object.values(career.teams).find((t) => t.name === name)!);
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const sign = (x: number, d = 1) => `${x >= 0 ? '+' : ''}${x.toFixed(d)}`;

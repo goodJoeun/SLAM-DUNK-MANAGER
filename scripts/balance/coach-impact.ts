@@ -1,5 +1,5 @@
 // 사용법: node scripts/balance/coach-impact.ts [조합당 경기 수=500]
-// 감독의 결정이 승률을 얼마나 바꾸는지 큰 표본으로 잰다 (원작 데이터, 1년차 시작 시점).
+// 감독의 결정이 승률을 얼마나 바꾸는지 큰 표본으로 잰다 (원작 데이터, 원작 시점에 부임한 1년차).
 //   [1] 전술 60가지(공격 4 × 수비 5 × 템포 3) 전부의 승률 분포. 고르는 경기와 재는 경기를 나눠 우연히 좋았던 조합을 걸러 낸다.
 //   [2] 개별 조작: 에이스 지정, 집중 마크, 개인 지시, 선발 교체, 경기 방치, 상대 분석
 // 상대는 늘 AI 감독의 전술을 쓴다. 같은 시드 묶음을 써서 조작 간 차이의 잡음을 줄인다.
@@ -10,7 +10,7 @@ import { teamOverall } from '../../src/game/team/school.ts';
 import type { Tactics, Team } from '../../src/game/types.ts';
 
 const N = Number(process.argv[2] ?? 500);
-const state = createCareer({ seed: 11, dataset: 'original' });
+const state = createCareer({ seed: 11, dataset: 'original', originYear: 1 });
 const teams = state.regionIds.map((id) => state.teams[id]);
 const byName = (name: string) => teams.find((t) => t.name === name)!;
 const pct = (x: number) => `${(100 * x).toFixed(1)}%`;

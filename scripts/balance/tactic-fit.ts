@@ -9,7 +9,7 @@ import type { Defense, Focus, Team } from '../../src/game/types.ts';
 const N = Number(process.argv[2] ?? 120);
 // 계수를 바꿔 가며 볼 때: TUNE='{"focusRead":{"inside":0,"outside":0}}' node scripts/balance/tactic-fit.ts
 if (process.env.TUNE) for (const [k, v] of Object.entries(JSON.parse(process.env.TUNE))) { const T = TUNING as unknown as Record<string, unknown>; T[k] = typeof v === 'object' ? { ...(T[k] as object), ...(v as object) } : v; }
-const state = createCareer({ seed: 11, dataset: 'original' });
+const state = createCareer({ seed: 11, dataset: 'original', originYear: 1 });
 const teams = state.regionIds.map((id) => state.teams[id]).sort((a, b) => teamOverall(b) - teamOverall(a));
 const F: Focus[] = ['balanced', 'inside', 'outside', 'spread'];
 const D: Defense[] = ['man', 'zone', 'press', 'switch', 'drop'];

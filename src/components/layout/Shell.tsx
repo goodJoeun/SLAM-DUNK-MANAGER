@@ -1,7 +1,7 @@
 // 화면 틀: 위쪽 학교 머리띠(날짜·다음 경기·계속 버튼)와 왼쪽 메뉴
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { today } from '@/game/career/season';
+import { campaignYears, today } from '@/game/career/season';
 import { PROGRAMS, INTENSITY, teamOverall } from '@/game/team/school';
 import type { Today } from '@/game/types';
 import type { ScreenKey } from '@/state/useGame';
@@ -219,7 +219,7 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
       </div>
       {/* 은퇴 창이 먼저다: 닫고 나면 그날 아침의 결정 창이 이어서 뜬다 */}
       {touring
-        ? <Tutorial team={team.name} onClose={() => setTour(false)} />
+        ? <Tutorial team={team.name} years={campaignYears(S.career)} onClose={() => setTour(false)} />
         : farewell
           ? <FarewellModal f={farewell} onClose={() => act('dismissFarewell')} />
           : popup && <EventModal S={S} act={act} onClose={() => setClosed(popupKey)} />}

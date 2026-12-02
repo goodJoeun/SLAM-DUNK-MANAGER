@@ -11,7 +11,12 @@ export const DATASETS: Record<DatasetKey, Dataset> = { original: ORIGINAL };
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 const label = (name: LocalName, style: NameStyle | null) => (style ? name[style] ?? name.kr : name.kr);
 
-// 명세에 적힌 선수 한 명. grade = 지금 학년 (명세의 학년보다 높으면 그만큼 성장한 상태)
+// 원작 시점: 명세의 학년은 캠페인 몇 년차 기준인가. 예전 저장에는 없고, 그때는 1년차가 원작 시점이었다
+export const originYear = (state: Career) => state.originYear ?? 1;
+// 명세의 선수가 year년차에 몇 학년인가 (1보다 작으면 아직 입학 전, 3보다 크면 졸업한 뒤)
+const gradeIn = (state: Career, spec: PlayerSpec, year = state.year) => spec.year + year - originYear(state);
+
+// 명세에 적힌 선수 한 명. grade = 지금 학년 (명세의 학년보다 높으면 그만큼 성장한 상태, 낮으면 그만큼 덜 자란 상태)
 function fixedPlayer(state: Career, spec: PlayerSpec, grade: number): Player {
   const level = spec.level + SCHOOL.growthPerYear * (grade - spec.year);
   const ratings = {} as Ratings; // 아래에서 전 능력치를 채운다
@@ -28,25 +33,31 @@ function fixedPlayer(state: Career, spec: PlayerSpec, grade: number): Player {
   };
 }
 
-// 2년차 이후에 새로 만드는 학교(전국 대회에서 만나는 다른 현 대표)의 세대교체.
-//   gap    졸업한 원작 선수의 자리를 잇는 후계자가 그 선수보다 얼마나 못한가. 강호는 주축이 졸업해도 비슷한 전력을 유지한다
-//          (후계자가 없으면 3년차의 산왕이 평범한 팀이 되어, 꾸준히 자라는 우리 현 대표가 전국 우승을 쉽게 가져간다)
+// 원작 시점이 아닌 해에 새로 만드는 학교(전국 대회에서 만나는 다른 현 대표)의 세대교체.
+//   gap    원작 선수가 재학 중이 아닌 해에 그 자리를 채우는 선수가 그 선수보다 얼마나 못한가. 강호는 주축이 졸업해도(입학 전에도) 비슷한 전력을 유지한다
+//          (이 선수가 없으면 원작 시점 뒤의 산왕이 평범한 팀이 되어, 꾸준히 자라는 우리 현 대표가 전국 우승을 쉽게 가져간다)
 //   growth 우리 현 학교들이 해마다 훈련으로 강해지는 만큼, 다른 현의 생성 선수 수준도 해마다 이만큼 오른다
 export const SUCCESSION = { gap: 4, spread: 2, growth: 1 };
 
-// 졸업한 원작 선수의 자리를 잇는 선수: 같은 포지션·비슷한 유형, 이름과 세부 능력은 새로 정한다
-function successor(rng: Rng, state: Career, spec: PlayerSpec, grade: number): Player {
-  const year = ((grade - 1) % 3) + 1; // 졸업한 뒤 몇 해가 지났는가에 따라 1~3학년
+// 원작 선수가 재학 중이 아닌 해에 그 자리를 채우는 선수: 졸업한 뒤에는 후배가, 입학하기 전에는 선배가 맡는다.
+// 같은 포지션·비슷한 유형이고, 이름과 세부 능력은 새로 정한다. 자리는 3년마다 이어진다
+// (졸업 1년 뒤의 후배는 1학년, 입학 1년 전의 선배는 3학년).
+function standIn(rng: Rng, state: Career, spec: PlayerSpec, grade: number): Player {
+  const year = ((((grade - 1) % 3) + 3) % 3) + 1;
   const p = fixedPlayer(state, { ...spec, year, level: spec.level - SUCCESSION.gap + rng.gauss(0, SUCCESSION.spread) }, year);
   return { ...p, name: randomName(rng, state.nameStyle, p.id.slice(1)), fixed: false, potential: Math.round(clamp(rng.gauss(55, 15), 10, 95)) };
 }
 
-// 명세의 선수를 넣고, 학년별로 모자란 자리는 생성 선수로 채운다
-export function buildSchool(rng: Rng, state: Career, spec: SchoolSpec) {
+// 명세의 선수를 넣고, 학년별로 모자란 자리는 생성 선수로 채운다.
+// regional: 캠페인 내내 이어지는 우리 현 학교. 아직 입학하지 않은 원작 선수는 team.incoming에 두었다가 입학하는 해에 들인다 (enrollOriginals).
+//           그 밖의 학교(대회마다 새로 만드는 다른 현 대표)는 그 자리를 선배가 채운다.
+export function buildSchool(rng: Rng, state: Career, spec: SchoolSpec, { regional = false } = {}) {
   const team: Team = { id: `t${state.nextId++}`, name: label(spec.name, state.nameStyle), prestige: spec.prestige, players: [], tactics: {} };
   for (const p of spec.players) {
-    const grade = p.year + state.year - 1;
-    team.players.push(grade <= 3 ? fixedPlayer(state, p, grade) : successor(rng, state, p, grade)); // 원작 시점 이후 졸업한 선수의 자리는 후계자가 잇는다
+    const grade = gradeIn(state, p);
+    if (grade >= 1 && grade <= 3) team.players.push(fixedPlayer(state, p, grade));
+    else if (grade < 1 && regional) (team.incoming ??= []).push(p);
+    else team.players.push(standIn(rng, state, p, grade));
   }
   const level = (spec.benchLevel ?? spec.prestige) + SUCCESSION.growth * (state.year - 1);
   for (let year = 3; year >= 1; year--) {
@@ -57,4 +68,17 @@ export function buildSchool(rng: Rng, state: Career, spec: SchoolSpec) {
   }
   setLineup(team);
   return team;
+}
+
+// year년차에 입학하는 원작 선수 (team.incoming에서 아직 꺼내지 않는다). 이름은 지금 이름 표기를 따른다
+export const originalsEntering = (state: Career, team: Team, year: number) =>
+  (team.incoming ?? []).filter((spec) => gradeIn(state, spec, year) >= 1).map((spec) => ({ name: label(spec.name, state.nameStyle), pos: spec.pos }));
+
+// year년차에 입학하는 원작 선수를 team.incoming에서 꺼내 1학년으로 만든다 (팀 명단에는 넣지 않는다)
+export function enrollOriginals(state: Career, team: Team, year: number): Player[] {
+  const due = (team.incoming ?? []).filter((spec) => gradeIn(state, spec, year) >= 1);
+  if (!due.length) return [];
+  team.incoming = team.incoming!.filter((spec) => !due.includes(spec));
+  if (!team.incoming.length) delete team.incoming;
+  return due.map((spec) => fixedPlayer(state, spec, 1));
 }

@@ -1,6 +1,6 @@
 // 현마다 학교 구성과 대회 진행을 확인:  node scripts/check/regions-check.ts
-// 맡을 수 있는 현마다 16개교가 맞는지, 학교 이름이 겹치지 않는지 보고, 전원 AI 운영으로 3년을 돌려 대회가 탈 없이 끝나는지 본다.
-import { createCareer, playDay, playablePrefectures, qualifiersFor, SEASON } from '../../src/game/career/season.ts';
+// 맡을 수 있는 현마다 16개교가 맞는지, 학교 이름이 겹치지 않는지 보고, 전원 AI 운영으로 임기 끝까지 돌려 대회가 탈 없이 끝나는지 본다.
+import { campaignYears, createCareer, playDay, playablePrefectures, qualifiersFor, SEASON } from '../../src/game/career/season.ts';
 import { DATASETS } from '../../src/game/team/dataset.ts';
 import { teamOverall } from '../../src/game/team/school.ts';
 
@@ -43,6 +43,6 @@ for (const prefecture of playablePrefectures('original')) {
   }
   if (prefecture !== data.prefecture && guestsFromHome !== N) throw new Error(`${prefecture}: 인터하이에 가나가와현 대표가 나오지 않았습니다`);
   console.log(`${prefecture.padEnd(6)} 인터하이 ${qualifiersFor(first, 'interhigh')}곳 진출 · 전력 상위: ${top.join(', ')}`);
-  console.log(`        1년차 인터하이 현 1위(${N}회): ${Object.entries(won).map(([k, v]) => `${k} ${v}`).join(', ')} · 3년간 전국 우승 ${national}회 / ${N * 9}개 대회`);
+  console.log(`        1년차 인터하이 현 1위(${N}회): ${Object.entries(won).map(([k, v]) => `${k} ${v}`).join(', ')} · ${campaignYears(first)}년간 전국 우승 ${national}회 / ${N * 3 * campaignYears(first)}개 대회`);
 }
 console.log('이상 없음');

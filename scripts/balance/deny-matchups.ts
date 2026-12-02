@@ -1,5 +1,5 @@
 // 사용법: node scripts/balance/deny-matchups.ts ['[{},{"even":1.3}]'] [대진당 경기 수=60]
-// 집중 마크가 전력 차에 따라 얼마나 쓸 만한지 잰다 (원작 데이터, 1년차 시작 시점, 현 내 16개교의 모든 대진).
+// 집중 마크가 전력 차에 따라 얼마나 쓸 만한지 잰다 (원작 데이터, 원작 시점에 부임한 1년차, 현 내 16개교의 모든 대진).
 //   대상은 상대 팀에서 평소 가장 많이 넣는 선수, 담당은 우리 선발 중 화면에 나오는 마크 효과가 가장 큰 선수.
 //   첫 인자의 각 항목은 TUNING.deny에 덮어쓸 값이다 (outside·inside는 일부 항목만 적어도 된다).
 //   우리가 약한 대진 / 비슷한 대진 / 강한 대진으로 나눠, 마크 효과와 집중 마크를 걸었을 때의 점수 차 변화를 본다.
@@ -10,7 +10,7 @@ import type { Tactics, Team } from '../../src/game/types.ts';
 
 const variants = JSON.parse(process.argv[2] ?? '[{}]') as Record<string, unknown>[];
 const N = Number(process.argv[3] ?? 60);
-const state = createCareer({ seed: 11, dataset: 'original' });
+const state = createCareer({ seed: 11, dataset: 'original', originYear: 1 });
 const teams = state.regionIds.map((id) => state.teams[id]);
 const base = JSON.parse(JSON.stringify(TUNING.deny));
 const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);

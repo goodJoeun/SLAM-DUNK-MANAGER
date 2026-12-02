@@ -1,4 +1,5 @@
-// 3년 캠페인: 하루 단위로 진행한다. 매일 훈련을 고르고, 경기 날에는 직접 지휘할 수 있다.
+// 캠페인(임기 5년): 하루 단위로 진행한다. 매일 훈련을 고르고, 경기 날에는 직접 지휘할 수 있다.
+// 원작 3학년(채치수 등)이 1학년일 때 부임해, 원작 1학년(강백호 등)이 졸업하면 끝난다.
 // 한 해에 전국 대회가 3번 있다: 인터하이(여름), 국민체육대회(가을), 윈터컵(겨울).
 // 각 대회는 현 예선을 통과한 학교만 전국 대회에 나간다.
 // state는 JSON으로 그대로 저장·불러오기 할 수 있는 순수 데이터다.
@@ -23,7 +24,7 @@ import {
   trainTeam, applyMatch, overnight, aiTraining,
 } from '../team/school.ts';
 import { bracketOrder, roundRobin, standings, roundName, BYE } from './competition.ts';
-import { DATASETS, SUCCESSION, buildSchool } from '../team/dataset.ts';
+import { DATASETS, SUCCESSION, buildSchool, enrollOriginals } from '../team/dataset.ts';
 import { keyMoments, playerRating } from '../match/review.ts';
 import { aiStaffEffects, hireBlock, makeCandidates, staffEffects, starterStaff } from '../coach/staff.ts';
 import { moraleAfterMatch, moraleAfterTraining, moraleOvernight, rollEvent } from '../team/people.ts';
@@ -67,7 +68,11 @@ interface DayContext {
 }
 
 export const SEASON = {
-  campaignYears: 3,
+  // 새 게임의 임기와, 원작 시점(데이터 파일의 학년 기준)이 몇 년차인가.
+  // 원작 시점 2년 전, 원작 3학년이 1학년일 때 부임한다. 원작 1학년이 3학년을 마치는 원작 시점 + 2년차가 마지막 해다.
+  // 원작 시점 전에 입학하지 않은 원작 선수는 입학하는 해에 그 학교의 신입생으로 들어온다 (dataset.ts enrollOriginals)
+  campaignYears: 5,
+  originYear: 3,
   prefecture: '가나가와현', // 내 학교가 속한 현
   otherPrefectures: [
     '아이치현', '오사카부', '아키타현', '후쿠오카현', '교토부', '도쿄도', '시즈오카현', '히로시마현', '홋카이도',
@@ -122,22 +127,26 @@ const shuffle = <T>(rng: Rng, xs: T[]) => {
 };
 // 저장 가능한 난수: 시드 + 사용 횟수로 매번 새 난수열을 만든다
 const rngFor = (state: Career) => makeRng((state.seed + Math.imul(++state.counter, 2654435761)) >>> 0);
+// 이 캠페인의 임기(년). 예전 저장에는 없다: 그때는 3년이었다
+export const campaignYears = (state: Pick<Career, 'years'>) => state.years ?? 3;
 
 // dataset: 'original'이면 src/game/data/original.ts의 학교·선수로 시작한다. 생략하면 전부 무작위 생성.
 // nameStyle: 'kr'(한국어판 이름) | 'jp'(원작 이름)
 // prefecture: 내 학교가 속한 현 (playablePrefectures 중 하나). 생략하면 데이터의 기본 현. userTeamIndex는 그 현 안에서의 순번이다.
-export function createCareer({ seed = 1, userTeamIndex = 0, dataset = null, nameStyle = null, prefecture = null }: {
+// originYear: 원작 시점이 몇 년차인가. 생략하면 SEASON.originYear (1이면 원작 시점에 부임한다: 원작 그대로의 전력을 재는 스크립트용)
+export function createCareer({ seed = 1, userTeamIndex = 0, dataset = null, nameStyle = null, prefecture = null, originYear = SEASON.originYear }: {
   seed?: number;
   userTeamIndex?: number;
   dataset?: DatasetKey | null;
   nameStyle?: NameStyle | null;
   prefecture?: string | null;
+  originYear?: number;
 } = {}): Career {
   const data = (dataset ? DATASETS[dataset] : null) ?? null;
   const region = data?.regions?.find((r) => r.prefecture === prefecture) ?? null;
   const specs = region?.schools ?? data?.schools;
   const state: Career = {
-    seed, counter: 0, nextId: 1, year: 1, finished: false,
+    seed, counter: 0, nextId: 1, year: 1, years: SEASON.campaignYears, originYear, finished: false,
     dataset: data ? dataset : null, nameStyle: data ? (nameStyle ?? 'kr') : nameStyle,
     prefecture: region?.prefecture ?? data?.prefecture ?? SEASON.prefecture,
     teams: {}, regionIds: [], guestIds: [], userTeamId: '', prep: {},
@@ -147,7 +156,7 @@ export function createCareer({ seed = 1, userTeamIndex = 0, dataset = null, name
   const rng = rngFor(state);
   for (let i = 0; i < SEASON.regionSize; i++) {
     const team = specs
-      ? buildSchool(rng, state, specs[i])
+      ? buildSchool(rng, state, specs[i], { regional: true })
       : createSchool(rng, state, `제${i + 1}고교`, Math.round(clamp(rng.gauss(50, 5), 35, 65)));
     state.teams[team.id] = team;
     state.regionIds.push(team.id);
@@ -160,12 +169,14 @@ export function createCareer({ seed = 1, userTeamIndex = 0, dataset = null, name
 // 내 학교를 고를 수 있는 현 (데이터의 기본 현이 맨 앞)
 // 감독으로 부임할 수 있는 학교: 현 안에서 지금 전력이 높은 순으로 이만큼 (같으면 학교 수준이 높은 쪽).
 // 고르는 화면을 줄이려는 것일 뿐, 나머지 학교도 현 예선과 연습 경기에는 그대로 나온다.
+// 원작 선수가 있는(또는 입학할) 학교는 지금 전력이 낮아도 고를 수 있다: 원작 시점 전의 북산처럼, 원작의 학교가 아직 약할 수 있다.
 export const PLAYABLE_SCHOOLS = 10;
 export function playableSchoolIds(state: Career): string[] {
   const t = (id: string) => state.teams[id];
-  return [...state.regionIds]
-    .sort((a, b) => teamOverall(t(b)) - teamOverall(t(a)) || t(b).prestige - t(a).prestige)
-    .slice(0, PLAYABLE_SCHOOLS);
+  const sorted = [...state.regionIds].sort((a, b) => teamOverall(t(b)) - teamOverall(t(a)) || t(b).prestige - t(a).prestige);
+  const original = sorted.filter((id) => t(id).players.some((p) => p.fixed) || !!t(id).incoming?.length).slice(0, PLAYABLE_SCHOOLS);
+  const others = sorted.filter((id) => !original.includes(id)).slice(0, PLAYABLE_SCHOOLS - original.length);
+  return sorted.filter((id) => original.includes(id) || others.includes(id));
 }
 
 export function playablePrefectures(dataset: DatasetKey): string[] {
@@ -217,7 +228,7 @@ export interface Goal { tier: number; times: number }
 export const goalLabel = (g: { tier: number; times?: number }) => ((g.times ?? 1) >= 2 ? `세 대회 중 두 번 이상 ${GOAL_LABEL[g.tier]}` : GOAL_LABEL[g.tier]);
 
 // id를 주면 그 학교를 맡았을 때의 목표를 미리 알려 준다 (학교 선택 화면)
-// 감독 수준별 3년 캠페인(scripts/balance/difficulty.ts)에서 손을 놓으면 4~5할, 잘 준비하면 7~8할쯤 이루는 선으로 잡았다.
+// 감독 수준별 캠페인(scripts/balance/difficulty.ts)에서 손을 놓으면 4~5할, 잘 준비하면 7~8할쯤 이루는 선으로 잡았다.
 export function goalFor(state: Career, id: string = state.userTeamId): Goal {
   const expect = (t: Team) => GOAL.strength * teamOverall(t) + GOAL.prestige * t.prestige;
   const mine = expect(state.teams[id]);
@@ -805,7 +816,7 @@ export const NEW_TEAM_PHASE = '새 팀 훈련';
 const seasonOver = (state: Career) => nextMatchIn(state) == null;
 const phaseOf = (state: Career) => {
   const day = state.calendar[state.dayIndex];
-  return day.type !== 'graduation' && seasonOver(state) && state.year < SEASON.campaignYears ? NEW_TEAM_PHASE : day.phase;
+  return day.type !== 'graduation' && seasonOver(state) && state.year < campaignYears(state) ? NEW_TEAM_PHASE : day.phase;
 };
 // 졸업식까지 남은 날 (0이면 오늘). 졸업식 날이 없는 예전 저장의 달력은 마지막 날 일과 뒤에 졸업한다
 function daysToGraduation(state: Career) {
@@ -832,7 +843,7 @@ function farewellOf(state: Career): Farewell {
     };
   }).sort((a, b) => b.ovr - a.ovr);
   return {
-    year: state.year, final: state.year >= SEASON.campaignYears,
+    year: state.year, final: state.year >= campaignYears(state),
     finish: state.comp?.finish[me] ?? null,
     daysLeft: daysToGraduation(state),
     players,
@@ -959,7 +970,7 @@ export function playDay(state: Career, decision: DayDecision = {}): DayReport | 
   else { const draw = announceDraw(state, ctx.rng); if (draw) report.draw = draw; }
   // 임기 마지막 해: 내 팀의 마지막 경기가 끝났으면 남은 날의 훈련은 어디에도 쓰이지 않는다.
   // 남은 대회만 마저 치르고 곧바로 임기를 끝낸다 (대회 결과와 임기 결산은 오늘의 보고에 싣는다).
-  if (!state.finished && state.year >= SEASON.campaignYears && seasonOver(state)) {
+  if (!state.finished && state.year >= campaignYears(state) && seasonOver(state)) {
     const rest = playDay(state, { events: false });
     report.competitionEnd ??= rest?.competitionEnd ?? null;
     report.yearEnd = rest?.yearEnd ?? null;
@@ -972,10 +983,10 @@ export function playDay(state: Career, decision: DayDecision = {}): DayReport | 
   return report;
 }
 
-// 연도 전환: 성적에 따라 학교 수준이 변하고, 3학년 졸업 -> 진급 -> 신입생 입학. 3년차가 끝나면 캠페인 종료.
+// 연도 전환: 성적에 따라 학교 수준이 변하고, 3학년 졸업 -> 진급 -> 신입생 입학. 임기 마지막 해가 끝나면 캠페인 종료.
 function endYear(state: Career, rng: Rng): YearSummary {
   const summary: YearSummary = {
-    year: state.year, final: state.year >= SEASON.campaignYears,
+    year: state.year, final: state.year >= campaignYears(state),
     results: state.results.filter((r) => r.year === state.year),
     graduates: [], recruits: [],
   };
@@ -1001,11 +1012,13 @@ function endYear(state: Career, rng: Rng): YearSummary {
     team.players = team.players.filter((p) => p.year < 3);
     for (const p of team.players) { p.year++; p.condition = 100; p.injuredDays = 0; }
     const joined = mine ? scouting.joined : [];
-    team.players.push(...joined); // 영입에 성공한 유망주가 먼저 자리를 차지한다
+    const originals = enrollOriginals(state, team, state.year + 1); // 올해 입학하는 원작 선수
+    team.players.push(...originals, ...joined); // 원작 선수와 영입에 성공한 유망주가 먼저 자리를 차지한다
     // 올해 성적이 좋았던 학교일수록 처음부터 능력치가 높은 신입생이 올 확률이 높다
     const starChance = starRecruitChance(state.yearPoints[id] ?? 0);
     const stars: string[] = [];
-    const recruits = [...joined, ...recruitClass(rng, state, team, SCHOOL.classSize - joined.length, starChance, stars)];
+    const rest = Math.max(0, SCHOOL.classSize - originals.length - joined.length);
+    const recruits = [...originals, ...joined, ...recruitClass(rng, state, team, rest, starChance, stars)];
     if (mine) {
       summary.graduates = leaving; summary.recruits = recruits; summary.scouted = joined.map((p) => p.id); summary.missed = scouting.missed;
       summary.stars = stars; summary.starChance = starChance;

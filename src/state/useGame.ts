@@ -168,7 +168,7 @@ function slotInfo(slot: number): SlotInfo | null {
   if (!c?.teams?.[c.userTeamId]) return null;
   const d = today(c);
   const inMatch = d && savedMatchFor(slot, c) ? ' · 경기 진행 중' : '';
-  return { slot, team: c.teams[c.userTeamId].name, when: d ? `${d.year}년차 ${d.day}일째 · ${d.phase}${inMatch}` : '3년 캠페인 종료', done: !d };
+  return { slot, team: c.teams[c.userTeamId].name, when: d ? `${d.year}년차 ${d.day}일째 · ${d.phase}${inMatch}` : '캠페인 종료', done: !d };
 }
 const readSlots = () => SLOTS.map(slotInfo);
 const firstEmpty = (slots: (SlotInfo | null)[]) => SLOTS.find((n, i) => !slots[i]) ?? 0;
@@ -427,7 +427,7 @@ const actions = {
   start({ S }: Ctx, index: number) {
     if (!S.slot || slotInfo(S.slot)) return; // 빈 칸이 있어야 시작한다 (다른 게임을 덮어쓰지 않는다)
     const career = createCareer({ seed: S.startSeed, userTeamIndex: index, dataset: 'original', nameStyle: S.nameStyle, prefecture: S.startPrefecture });
-    if (!playableSchoolIds(career).includes(career.userTeamId)) return; // 고를 수 있는 학교(현 내 전력 상위)만 맡을 수 있다
+    if (!playableSchoolIds(career).includes(career.userTeamId)) return; // 고를 수 있는 학교(원작 학교와 현 내 전력 상위)만 맡을 수 있다
     Object.assign(S, { career, inbox: [], screen: 'home', messageId: null, playerId: null, dayNote: null });
     deliver(S, [welcomeMessage(career), recruitMessage(career)]);
     removeKey(matchKey(S.slot));

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PLAYABLE_SCHOOLS, createCareer, goalFor, goalLabel, nationalRivalOveralls, playablePrefectures, playableSchoolIds, qualifiersFor } from '@/game/career/season';
+import { SEASON, createCareer, goalFor, goalLabel, nationalRivalOveralls, playablePrefectures, playableSchoolIds, qualifiersFor } from '@/game/career/season';
 import { teamOverall } from '@/game/team/school';
 import { overall } from '@/game/match/engine';
 import { SLOTS } from '@/state/useGame';
@@ -108,17 +108,17 @@ export default function StartView({ S, act }: { S: GameState; act: Act }) {
       <main className="pick-main">
         <section className="pick-half" aria-label={`${p.prefecture}의 학교`}>
           <h2>{p.prefecture}</h2>
-          <p className="pick-sub">전력 상위 {PLAYABLE_SCHOOLS}개교 · 강한 순서</p>
+          <p className="pick-sub">원작 학교와 전력 상위 학교 {choices.length}개교 · 강한 순서</p>
           <div className="logo-grid">
-            {choices.map((i, order) => {
-              const { t, ovr } = info[p.regionIds[i]];
+            {choices.map((i) => {
+              const { t, ovr, rank } = info[p.regionIds[i]];
               return (
                 <button
                   key={t.id}
                   className={`logo-btn ${picked === i ? 'on' : ''}`}
                   aria-pressed={picked === i}
                   style={clubVars(t.name)}
-                  title={`${t.name} · 팀 전력 ${ovr} (현 내 ${order + 1}위)`}
+                  title={`${t.name} · 팀 전력 ${ovr} (현 내 ${rank}위)`}
                   onClick={() => setPicked(i)}
                 >
                   <span className="logo-ring"><Crest name={t.name} size={46} /></span>
@@ -167,7 +167,7 @@ export default function StartView({ S, act }: { S: GameState; act: Act }) {
             <div className="pd-empty">
               <Icon name="squad" />
               <b>학교를 골라 주세요</b>
-              <p className="muted">로고를 누르면 전력, 난이도, 올해 목표를 여기에서 보여 줍니다. 3년 동안 매일 훈련을 정하고 경기를 직접 지휘해 인터하이·국민체육대회·윈터컵 우승에 도전합니다.</p>
+              <p className="muted">로고를 누르면 전력, 난이도, 올해 목표를 여기에서 보여 줍니다. 원작보다 2년 앞서 원작의 3학년들이 1학년인 해에 부임해, 원작의 1학년들이 졸업할 때까지 {SEASON.campaignYears}년 동안 매일 훈련을 정하고 경기를 직접 지휘해 인터하이·국민체육대회·윈터컵 우승에 도전합니다.</p>
             </div>
           )}
         </section>

@@ -15,7 +15,7 @@ export const STAFF = {
   needBase: 26, needPerStar: 7, // 코치가 오려면 필요한 학교 수준: ★1 33, ★2 40, ★3 47, ★4 54, ★5 61
   slots: [[58, 3], [0, 2]] as [prestige: number, slots: number][], // 학교 수준별 코치 자리 수
   // AI 학교는 자리 수만큼 전 메뉴가 고르게 조금 오른다. 잘 꾸린 코치진보다 작게 둬야 코치 영입이 내 팀의 강점이 된다
-  // (같은 크기로 두면 영입해도 다른 학교를 따라가는 것에 그쳐, 3년 캠페인의 성적에 차이가 나지 않았다. scripts/balance/difficulty.ts)
+  // (같은 크기로 두면 영입해도 다른 학교를 따라가는 것에 그쳐, 캠페인의 성적에 차이가 나지 않았다. scripts/balance/difficulty.ts)
   aiGainPerSlot: 0.03,
 };
 
