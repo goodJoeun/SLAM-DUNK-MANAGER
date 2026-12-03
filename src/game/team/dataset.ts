@@ -81,7 +81,7 @@ function standIn(rng: Rng, state: Career, spec: PlayerSpec, grade: number): Play
 // regional: 캠페인 내내 이어지는 우리 현 학교. 아직 입학하지 않은 원작 선수는 team.incoming에 두었다가 입학하는 해에 들인다 (enrollOriginals).
 //           그 밖의 학교(대회마다 새로 만드는 다른 현 대표)는 그 자리를 선배가 채운다.
 export function buildSchool(rng: Rng, state: Career, spec: SchoolSpec, { regional = false } = {}) {
-  const team: Team = { id: `t${state.nextId++}`, name: label(spec.name, state.nameStyle), prestige: spec.prestige, players: [], tactics: {} };
+  const team: Team = { id: `t${state.nextId++}`, name: label(spec.name, state.nameStyle), prestige: spec.prestige, tradition: spec.prestige, players: [], tactics: {} };
   for (const p of spec.players) {
     const grade = gradeIn(state, p);
     if (grade >= 1 && grade <= 3) team.players.push(fixedPlayer(state, p, grade));

@@ -68,6 +68,7 @@ export interface Team {
   id: string;
   name: string;
   prestige: number;
+  tradition?: number; // 학교의 원래 수준(전통). 해마다 수준이 이 값으로 조금씩 되돌아간다. 없으면(예전 저장) 50
   players: Player[];
   tactics: Partial<Tactics>;
   lineup?: (string | null)[]; // 감독이 직접 정한 선발: 포지션 1~5 자리의 선수 id. 없으면 매일 자동으로 정한다

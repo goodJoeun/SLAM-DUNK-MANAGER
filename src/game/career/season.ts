@@ -84,6 +84,7 @@ export const SEASON = {
   guestPrestige: 58, // 다른 현 대표의 평균 수준
   prestigeByTier: [-1, 0, 1, 2, 2, 3], // 대회 성적(tier)별 학교 수준 변화. 한 해 3개 대회의 평균을 쓴다
   prestigeRegression: 0.25,
+  traditionWeight: 0.5, // 수준이 되돌아가는 곳: 평균(50)과 학교의 원래 수준(전통) 사이의 이 비율 지점
 
   // 대회별 현 예선 방식과 전국 대회 진출 팀 수
   //   group      조별 리그 (3경기)
@@ -1000,11 +1001,14 @@ function endYear(state: Career, rng: Rng): YearSummary {
   const comps = Object.keys(SEASON.competitions).length;
   for (const id of state.regionIds) {
     const team = state.teams[id];
-    // 성적이 좋으면 오르고, 해마다 평균(50)으로 조금씩 되돌아간다
+    // 성적이 좋으면 오르고, 해마다 평균(50)과 그 학교의 원래 수준(전통)의 중간으로 조금씩 되돌아간다.
+    // 명문은 평소처럼 이기는 동안 제 수준을 지킨다: 해남(68)은 59로 끌리지만 해마다 현 1~2위를 하면 68 안팎에 머문다.
+    // (모두 50으로 되돌리면 해마다 우승해도 62쯤이라 산왕·해남이 몇 해 만에 평범한 강팀이 되고,
+    //  전통 그대로 되돌리면 우승할수록 끝없이 올라 해남이 원작 시점보다 한참 강해진다)
     const mine = id === state.userTeamId;
     const before = team.prestige;
     const delta = (state.yearPoints[id] ?? 0) / comps + rng.gauss(0, 2) + (mine ? summary.review.prestigeBonus : 0);
-    team.prestige = Math.round(clamp(team.prestige + delta + (50 - team.prestige) * SEASON.prestigeRegression, 30, 75));
+    team.prestige = Math.round(clamp(team.prestige + delta + (50 + ((team.tradition ?? 50) - 50) * SEASON.traditionWeight - team.prestige) * SEASON.prestigeRegression, 30, 75));
     if (mine) summary.prestige = [before, team.prestige];
 
     if (mine) summary.farewell = farewellOf(state); // 명단에서 빠지기 전에 기록을 남긴다
