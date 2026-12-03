@@ -2,6 +2,8 @@
 import { ARCHETYPE, RATING_KEYS } from './generate.ts';
 import { growthRate, newPlayer, setLineup, SCHOOL } from './school.ts';
 import { randomName } from './names.ts';
+import { FAST_GROWTH, growthBoost } from './people.ts';
+import { overall } from '../match/engine.ts';
 import { ORIGINAL } from '../data/original.ts';
 import type { Rng } from '../rng.ts';
 import type { Career, Dataset, DatasetKey, LocalName, NameStyle, Player, PlayerSpec, Ratings, SchoolSpec, Team } from '../types.ts';
@@ -25,18 +27,21 @@ const gradeIn = (state: Career, spec: PlayerSpec, year = state.year) => spec.yea
 // (한 해 growthPerYear씩 더하고 빼면, 원작 시점 전에는 원작 3학년이 원작 시점에 평균 5쯤 모자랐고,
 //  원작 시점 뒤의 다른 현 대표는 우리 현에서 자란 같은 선수보다 2년 뒤 평균 4쯤 강했다)
 export const ORIGIN_GROWTH = { perYear: 5.25, slowFrom: 75, slowSpan: 30 };
+// 빨리 자라는 선수(people.ts FAST_GROWTH)는 경기·훈련에서처럼 그 수준의 종합 능력치에 맞는 배율만큼 더 큰다.
+// 배율이 자라면서 줄어들므로 한 해를 steps번으로 나눠 더한다 (한 번에 더하면 처음 배율이 한 해 내내 붙어 크게 넘친다)
 const yearGain = (spec: PlayerSpec, year: number, level: number) =>
-  ORIGIN_GROWTH.perYear * growthRate(spec.potential, year) * Math.max(0.1, 1 - Math.max(0, level - ORIGIN_GROWTH.slowFrom) / ORIGIN_GROWTH.slowSpan);
+  ORIGIN_GROWTH.perYear * growthRate(spec.potential, year) * growthBoost(spec.name.kr, () => overall({ id: '', name: '', pos: spec.pos, ratings: ratingsAt(spec, level) }))
+  * Math.max(0.1, 1 - Math.max(0, level - ORIGIN_GROWTH.slowFrom) / ORIGIN_GROWTH.slowSpan);
 function levelAt(spec: PlayerSpec, grade: number) {
+  const steps = FAST_GROWTH[spec.name.kr] ? 12 : 1;
   let level = spec.level;
-  for (let year = spec.year; year < grade; year++) level += yearGain(spec, year, level); // year학년 동안 자란 만큼 더한다
-  for (let year = spec.year - 1; year >= grade; year--) level -= yearGain(spec, year, level); // year학년 동안 자란 만큼 되돌린다
+  for (let year = spec.year; year < grade; year++) for (let i = 0; i < steps; i++) level += yearGain(spec, year, level) / steps; // year학년 동안 자란 만큼 더한다
+  for (let year = spec.year - 1; year >= grade; year--) for (let i = 0; i < steps; i++) level -= yearGain(spec, year, level) / steps; // year학년 동안 자란 만큼 되돌린다
   return level;
 }
 
-// 명세에 적힌 선수 한 명. grade = 지금 학년 (명세의 학년보다 높으면 그만큼 성장한 상태, 낮으면 그만큼 덜 자란 상태)
-function fixedPlayer(state: Career, spec: PlayerSpec, grade: number): Player {
-  const level = levelAt(spec, grade);
+// 명세의 선수가 수준 level일 때의 능력치
+function ratingsAt(spec: PlayerSpec, level: number) {
   const ratings = {} as Ratings; // 아래에서 전 능력치를 채운다
   for (const k of RATING_KEYS) {
     // 대인 수비·팀 수비 보정을 따로 적지 않은 선수는 수비IQ 보정을 그대로 따른다
@@ -44,6 +49,12 @@ function fixedPlayer(state: Career, spec: PlayerSpec, grade: number): Player {
     const base = level + (k === 'ft' ? 8 : 0) + (ARCHETYPE[spec.pos][k] ?? 0) + tweak;
     ratings[k] = Math.round(clamp(base, 5, 99));
   }
+  return ratings;
+}
+
+// 명세에 적힌 선수 한 명. grade = 지금 학년 (명세의 학년보다 높으면 그만큼 성장한 상태, 낮으면 그만큼 덜 자란 상태)
+function fixedPlayer(state: Career, spec: PlayerSpec, grade: number): Player {
+  const ratings = ratingsAt(spec, levelAt(spec, grade));
   return {
     id: `p${state.nextId++}`, name: label(spec.name, state.nameStyle), pos: spec.pos, ratings,
     year: grade, potential: spec.potential, hidden: { consistency: spec.consistency },

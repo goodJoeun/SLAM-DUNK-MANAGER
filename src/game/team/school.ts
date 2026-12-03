@@ -2,7 +2,7 @@
 import { overall, composites } from '../match/engine.ts';
 import { generatePlayer } from './generate.ts';
 import { randomName } from './names.ts';
-import { injuryRisk, matchLearning, staminaCost, trainingFactor } from './people.ts';
+import { growthBoost, injuryRisk, matchLearning, staminaCost, trainingFactor } from './people.ts';
 import type { Rng } from '../rng.ts';
 import type {
   BasePlayer, BoxTeam, Career, Composites, Defense, Focus, GrowthEvent, InjuryEvent, IntensityKey,
@@ -244,7 +244,8 @@ function gain(p: Player, key: RatingKey, amount: number, events?: GrowthEvent[])
 
 // 성장 속도: 잠재력이 높을수록, 저학년일수록 빨리 큰다
 export const growthRate = (potential: number, year: number) => (0.6 + (0.8 * potential) / 100) * (GROWTH.yearFactor[year] ?? 1);
-const talent = (p: Player) => growthRate(p.potential, p.year);
+// 원작에서 유난히 빨리 자란 원작 선수는 실력이 낮을수록 더 빨리 큰다 (people.ts FAST_GROWTH). 이름이 같은 생성 선수는 해당하지 않는다
+const talent = (p: Player) => growthRate(p.potential, p.year) * (p.fixed ? growthBoost(p.name, () => overall(p)) : 1);
 
 function maybeInjure(rng: Rng, p: Player, chance: number, report: { injuries: InjuryEvent[] }) {
   if (!rng.chance(chance * (1.6 - p.condition / 100) * injuryRisk(p))) return;

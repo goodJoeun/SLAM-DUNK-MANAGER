@@ -45,6 +45,23 @@ const KNOWN: [string[], TraitKey][] = [
   [['이정환', '마키 신이치'], 'ironman'],
 ];
 const KNOWN_TRAIT = new Map(KNOWN.flatMap(([names, trait]) => names.map((n) => [n, trait] as const)));
+
+// 원작에서 유난히 빨리 자란 농구 초보: 훈련·경기로 자라는 속도의 배율 (한국어판·원작 이름 모두).
+// 종합 능력치가 from 이하일 때 max배이고, until에 다가갈수록 1배로 줄어든다 (기본기를 익히면 보통 속도로 자란다).
+// 강백호는 농구를 시작한 지 넉 달 만에 인터하이에서 산왕을 상대로 주전으로 뛴다. 잠재력(최대 99)만으로는 이 속도가 나오지 않는다.
+// 이름이 같은 생성 선수가 있을 수 있어 원작 선수(fixed)에게만 쓴다(school.ts). 예전 저장의 선수에게도 그대로 적용된다.
+// 강백호(입학 때 종합 50)의 성장, 전원 AI 운영 시드 4개 평균 (입학 / 인터하이 본선 / 2학년 / 3학년 / 졸업, 같은 해 서태웅 2학년 81 · 3학년 87):
+//   배율 없음        50 / 54 / 59 / 69 / 77  인터하이에 벤치, 졸업할 때까지 서태웅에 한참 못 미친다
+//   5배, 50→80     50 / 67 / 79 / 87 / 91  인터하이 본선부터 주전, 3학년에 서태웅과 어깨를 나란히 한다
+// 배율을 고르게 3배로 두면 인터하이 무렵 62로 아직 더디고 졸업 무렵만 94로 치솟는다: 초보일 때 크게, 기본기를 익히면 줄어드는 게 원작에 맞다.
+export interface FastGrowth { max: number; from: number; until: number }
+const KANG: FastGrowth = { max: 5, from: 50, until: 80 };
+export const FAST_GROWTH: Record<string, FastGrowth> = { 강백호: KANG, '사쿠라기 하나미치': KANG };
+// ovr: 지금 종합 능력치 (빨리 자라는 선수일 때만 계산한다)
+export function growthBoost(name: string, ovr: () => number) {
+  const f = FAST_GROWTH[name];
+  return f ? 1 + (f.max - 1) * Math.max(0, Math.min(1, (f.until - ovr()) / (f.until - f.from))) : 1;
+}
 // 생성 선수의 성격 분포 (합 100)
 const RANDOM_TRAITS: [TraitKey, number][] = [['steady', 40], ['worker', 12], ['moody', 12], ['lazy', 10], ['clutch', 8], ['ironman', 8], ['leader', 6], ['genius', 4]];
 
