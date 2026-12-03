@@ -1019,6 +1019,15 @@ function endYear(state: Career, rng: Rng): YearSummary {
     const stars: string[] = [];
     const rest = Math.max(0, SCHOOL.classSize - originals.length - joined.length);
     const recruits = [...originals, ...joined, ...recruitClass(rng, state, team, rest, starChance, stars)];
+    // 원작 선수의 입학으로 정원이 차서 아무도 없는 포지션이 생기면 그 자리에 한 명을 더 받는다
+    // (원작 2년 전의 북산은 파워포워드가 모두 3학년이라, 이듬해 원작 선수 네 명이 입학하면 강백호가 올 때까지 파워포워드가 없었다)
+    // 정원 밖의 자리이므로 에이스·특급 추첨 없이 그 학교의 보통 신입생으로 받는다
+    for (const pos of [1, 2, 3, 4, 5]) {
+      if (team.players.some((p) => p.pos === pos)) continue;
+      const extra = newPlayer(rng, state, pos, recruitLevel(team.prestige));
+      team.players.push(extra);
+      recruits.push(extra);
+    }
     if (mine) {
       summary.graduates = leaving; summary.recruits = recruits; summary.scouted = joined.map((p) => p.id); summary.missed = scouting.missed;
       summary.stars = stars; summary.starChance = starChance;

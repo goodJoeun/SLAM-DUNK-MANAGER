@@ -129,19 +129,24 @@ export const RECRUIT_MODEL = {
   mode: 'tiered' as 'prestige' | 'tiered',
   strongAt: 62, weakAt: 48, // 이 학교 수준 이상이면 강팀, 이하면 약팀
   strong: 57, weakAce: 64, weakRest: 40,
+  // 강팀 기준(strongAt)을 넘는 명문은 학교 수준 1마다 신입생이 이만큼 더 높다. 이것이 없으면 해남·산왕 같은 명문도
+  // 신입생이 strong에서 멈춰, 처음의 두꺼운 선수층이 몇 해 만에 평범한 강팀 수준으로 내려앉는다 (scripts/sim/five-years.ts).
+  elitePerPoint: 0.8,
   aceChance: 0.3, // 그해 신입생 중 한 명이 에이스일 확률
   ovrOffset: 4.6, // generatePlayer의 quality와 종합 능력치의 차이 (스크립트로 잰 값)
   spread: 4, // 같은 기준 안에서 선수마다 흩어지는 폭
   starScale: 1, // 성적에 따른 특급 확률을 얼마나 반영할지 (0이면 끔)
 };
 
+// 강팀 신입생의 종합 능력치 기준: 명문일수록 조금 더 높다
+const strongOvr = (prestige: number) => RECRUIT_MODEL.strong + RECRUIT_MODEL.elitePerPoint * Math.max(0, prestige - RECRUIT_MODEL.strongAt);
 const recruitStrength = (prestige: number) => clamp((prestige - RECRUIT_MODEL.weakAt) / (RECRUIT_MODEL.strongAt - RECRUIT_MODEL.weakAt), 0, 1);
 // 종합 능력치 목표를 newPlayer에 넘길 수준 값으로 바꾼다
 const levelFor = (ovr: number) => ovr - RECRUIT_MODEL.ovrOffset + SCHOOL.freshmanGap;
 // 이 학교에 들어오는 보통 신입생의 수준 (newPlayer에 넘기는 값). 유망주 명단도 이 값을 기준으로 만든다.
 export function recruitLevel(prestige: number) {
   const M = RECRUIT_MODEL;
-  return M.mode === 'tiered' ? levelFor(M.weakRest + (M.strong - M.weakRest) * recruitStrength(prestige)) : prestige;
+  return M.mode === 'tiered' ? levelFor(M.weakRest + (strongOvr(prestige) - M.weakRest) * recruitStrength(prestige)) : prestige;
 }
 
 // starChance: 신입생 한 명이 특급일 확률. stars에 특급 신입생의 id를 담아 준다.
@@ -159,7 +164,7 @@ export function recruitClass(rng: Rng, state: Career, team: Team, size = SCHOOL.
       const ace = i === 0 && rng.chance(M.aceChance); // 에이스는 해마다 오지 않는다
       // 전년도 성적이 좋았으면 에이스가 아닌 신입생도 특급일 수 있다
       const bonus = !ace && starChance > 0 && rng.chance(starChance * M.starScale) ? clamp(rng.gauss(STAR_RECRUIT.bonus, STAR_RECRUIT.bonusSd), 6, 14) : 0;
-      const level = ace ? levelFor(M.weakAce + (M.strong - M.weakAce) * s) : recruitLevel(team.prestige) + bonus;
+      const level = ace ? levelFor(M.weakAce + (strongOvr(team.prestige) - M.weakAce) * s) : recruitLevel(team.prestige) + bonus;
       p = newPlayer(rng, state, pos, level, 1, M.spread);
       star = bonus > 0 || (ace && s < 0.8); // 강팀의 첫 신입생은 남들과 같으므로 특급으로 표시하지 않는다
     } else {
