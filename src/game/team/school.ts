@@ -11,8 +11,11 @@ import type {
 
 export const SCHOOL = {
   classSize: 4, // 학년당 인원 (3개 학년 = 12명)
-  freshmanGap: 13, // 신입생은 학교 수준보다 이만큼 낮게 들어온다
-  growthPerYear: 8, // 처음 만들 때 상급생이 이미 성장해 있는 정도 (연간)
+  // 처음 만드는 선수단의 학년 간격은 경기·훈련으로 실제로 한 해에 크는 만큼(약 5.7)으로 둔다.
+  // 간격을 8로 두었을 때는 처음의 1·2학년이 너무 낮게 만들어져, 다음 해 신입생이 선배보다 강했다 (scripts/sim/five-years.ts).
+  // 3학년의 수준(학교 수준 + 3)은 그대로다: freshmanGap = 2 × growthPerYear - 3.
+  freshmanGap: 8.4, // 신입생은 학교 수준보다 이만큼 낮게 들어온다
+  growthPerYear: 5.7, // 처음 만들 때 상급생이 이미 성장해 있는 정도 (연간)
 };
 
 // 훈련 메뉴. keys = 오르는 능력치
@@ -118,11 +121,14 @@ export const starRecruitChance = (points: number) => clamp(STAR_RECRUIT.base + S
 //               그중 한 명이 weakAce 안팎의 에이스다. 그 사이 학교는 두 규칙을 학교 수준에 따라 이어 붙인다.
 //               여기에 전년도 성적에 따른 특급 확률(STAR_RECRUIT)이 에이스가 아닌 신입생에게 따로 붙는다.
 //   'prestige': 예전 규칙. 학교 수준에 비례하고 성적에 따른 특급 확률만 있다.
-// 수치는 scripts/balance/recruits.ts의 여러 해 시뮬레이션으로 맞췄다 (약팀 에이스가 해마다 오면 몇 년 안에 전력이 평준화된다).
+// 수치는 scripts/balance/recruits.ts와 scripts/sim/five-years.ts의 여러 해 시뮬레이션으로 맞췄다.
+//   약팀 에이스가 해마다 오면 몇 년 안에 전력이 평준화된다.
+//   신입생이 처음 만든 선수단의 1학년보다 높으면 리그 전력이 해마다 오르고 후배가 선배보다 강해진다
+//   (강팀 62.5 · 약팀 47 · 에이스 72일 때 5년 동안 가상 학교 평균 전력이 50 → 61로 올랐다. 에이스 72는 서태웅의 입학 능력치와 같았다).
 export const RECRUIT_MODEL = {
   mode: 'tiered' as 'prestige' | 'tiered',
   strongAt: 62, weakAt: 48, // 이 학교 수준 이상이면 강팀, 이하면 약팀
-  strong: 62.5, weakAce: 72, weakRest: 47,
+  strong: 57, weakAce: 64, weakRest: 40,
   aceChance: 0.3, // 그해 신입생 중 한 명이 에이스일 확률
   ovrOffset: 4.6, // generatePlayer의 quality와 종합 능력치의 차이 (스크립트로 잰 값)
   spread: 4, // 같은 기준 안에서 선수마다 흩어지는 폭
