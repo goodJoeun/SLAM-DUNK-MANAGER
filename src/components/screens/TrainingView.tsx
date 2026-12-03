@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { isRetired, today } from '@/game/career/season';
-import { PROGRAMS, INTENSITY, RATING_LABEL } from '@/game/team/school';
+import { PROGRAMS, INTENSITY, RATING_LABEL, drillBonus } from '@/game/team/school';
 import { coachPoolOf, staffOf } from '@/game/career/season';
 import { COACH_ROLES, STAFF, coachEffect, hireBlock, needFor, slotsFor, staffEffects } from '@/game/coach/staff';
 import type { Career, Coach } from '@/game/types';
@@ -146,10 +146,14 @@ export default function TrainingView({ S, act }: ViewProps) {
                     <b>{p.label}</b>
                     <span>{p.keys.length ? p.keys.map((x) => RATING_LABEL[x]).join(' · ') : `컨디션 회복`}{k === 'physical' && ' (스피드·점프는 천천히 오릅니다)'}</span>
                     {(coach.gain[k] ?? 1) > 1 && <span className="good">코치 효과 +{Math.round(100 * ((coach.gain[k] ?? 1) - 1))}%</span>}
+                    {team.drill?.program === k && p.keys.length > 0 && (drillBonus(team, k) > 0
+                      ? <span className="good">집중 훈련 {team.drill.days + 1}일째 · 오늘 효과 +{Math.round(100 * drillBonus(team, k))}%</span>
+                      : <span className="muted">{team.drill.days + 1}일째 · 익숙해져 집중 효과가 없습니다</span>)}
                   </button>
                 );
               })}
             </div>
+            <p className="hint d-only">같은 메뉴를 이어서 하면 손에 익어 효과가 오릅니다(2일째 +15%, 3일째 +30%, 4일째 +40%). 5일째부터는 익숙해져 줄어들고 7일째에는 사라지니, 나흘쯤 묶어서 하고 메뉴를 바꾸세요. 휴식과 경기는 흐름을 끊지 않습니다. 연습 경기에서는 잠깐 뛴 후보도 많이 배우므로, 여러 선수를 고르게 내보낼수록 팀 전체가 큽니다.</p>
           </Panel>
           {S.program !== 'rest' && S.program !== 'scout' && (
             <Panel title="강도">

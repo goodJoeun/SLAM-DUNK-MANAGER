@@ -72,6 +72,7 @@ export interface Team {
   players: Player[];
   tactics: Partial<Tactics>;
   lineup?: (string | null)[]; // 감독이 직접 정한 선발: 포지션 1~5 자리의 선수 id. 없으면 매일 자동으로 정한다
+  drill?: { program: ProgramKey; days: number }; // 요즘 이어서 하고 있는 팀 훈련 메뉴와 그 일수 (school.ts DRILL)
   incoming?: PlayerSpec[]; // 아직 입학하지 않은 원작 선수 (원작 시점보다 앞서 시작한 캠페인). 입학하는 해에 신입생으로 들어온다
 }
 

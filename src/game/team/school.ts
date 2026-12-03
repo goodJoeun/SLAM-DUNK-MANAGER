@@ -50,11 +50,20 @@ export const GROWTH = {
   yearFactor: { 1: 1.15, 2: 1.0, 3: 0.9 } as Record<number, number>, // 저학년일수록 빨리 큰다
   matchPoints: 0.5, // 풀타임 한 경기의 경험치 기준
   officialBonus: 1.3, // 공식전은 연습 경기보다 많이 배운다
+  // 연습 경기는 여러 선수를 써 보는 자리다: 배우는 양이 뛴 시간에 비례하지 않고 (뛴 시간 비율)^practiceCurve를 따른다.
+  // 8분 뛴 후보가 풀타임의 20%가 아니라 45%를 배워, 후보와 저학년을 고르게 내보낼수록 팀 전체가 많이 큰다 (40분을 다 뛴 선수는 그대로다)
+  practiceCurve: 0.5,
   restRecovery: 18,
   overnightRecovery: 5,
   matchCost: 14, // 풀타임 출전 시 컨디션 소모
   matchInjury: 0.004,
 };
+
+// 집중 훈련: 같은 팀 훈련 메뉴를 이어서 하면 손에 익어 효과가 오르고, 너무 오래 끌면 익숙해져 다시 준다.
+// bonus[i] = 그 메뉴를 (i + 1)일째 하는 날의 추가 성장(팀 훈련 몫에만). 그 뒤로는 0이라, 나흘쯤 묶어서 하고 메뉴를 바꾸는 것이 가장 좋다.
+// 휴식·상대 분석·경기는 흐름을 끊지 않는다. 메뉴를 매일 바꾸는 AI 학교는 거의 얻지 못한다 (나흘 묶음의 평균이 +21%)
+export const DRILL = { bonus: [0, 0.15, 0.3, 0.4, 0.25, 0.1] };
+export const drillBonus = (team: Pick<Team, 'drill'>, program: ProgramKey) => (team.drill?.program === program ? DRILL.bonus[team.drill.days] ?? 0 : 0);
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 const SCOUT_COST = 2; // 상대 분석 하루의 컨디션 소모
@@ -277,6 +286,8 @@ export function trainTeam(rng: Rng, team: Team, program: ProgramKey, intensity: 
   const report = { program, intensity, growth: [] as GrowthEvent[], injuries: [] as InjuryEvent[] };
   const P = PROGRAMS[program];
   const I = INTENSITY[intensity];
+  const drill = 1 + drillBonus(team, program);
+  if (P.keys.length) team.drill = { program, days: team.drill?.program === program ? team.drill.days + 1 : 1 };
   for (const p of team.players) {
     if (p.injuredDays || skip?.(p)) continue; // skip: 훈련에서 빠지는 선수 (은퇴한 3학년)
     for (const k of ratingKeys(p)) gain(p, k, k === 'hgt' ? GROWTH.heightPerDay * (p.year === 1 ? 1.5 : 1) : GROWTH.passivePerDay, report.growth);
@@ -290,7 +301,7 @@ export function trainTeam(rng: Rng, team: Team, program: ProgramKey, intensity: 
     }
     // 지쳐 있으면 같은 훈련을 해도 덜 는다
     const effort = talent(p) * trainingFactor(p) * (0.5 + 0.5 * (p.condition / 100)) * I.gain * (camp ? GROWTH.campBonus : 1) * (0.7 + 0.6 * rng.next());
-    for (const k of P.keys) gain(p, k, (GROWTH.sessionPoints / P.keys.length) * effort * coachGain(coach?.gain?.[program], p.ratings[k]), report.growth);
+    for (const k of P.keys) gain(p, k, (GROWTH.sessionPoints / P.keys.length) * effort * drill * coachGain(coach?.gain?.[program], p.ratings[k]), report.growth);
     const own = p.focus ? PROGRAMS[p.focus] : undefined;
     if (own?.keys.length) {
       for (const k of own.keys) gain(p, k, (GROWTH.sessionPoints / own.keys.length) * effort * GROWTH.individualShare * coachGain(coach?.gain?.[p.focus!], p.ratings[k]), report.growth);
@@ -309,7 +320,7 @@ export function applyMatch(rng: Rng, team: Team, boxTeam: BoxTeam, opponentOvera
     const p = team.players.find((x) => x.id === line.id);
     if (!p || !line.sec) continue;
     const share = line.sec / 2400;
-    const xp = GROWTH.matchPoints * share * level * talent(p) * matchLearning(p);
+    const xp = GROWTH.matchPoints * (official ? share : Math.pow(share, GROWTH.practiceCurve)) * level * talent(p) * matchLearning(p);
     for (const k of ratingKeys(p)) if (k !== 'hgt') gain(p, k, xp * 0.4, report.growth);
     // 경기에서 실제로 한 플레이가 해당 능력치를 더 올린다
     gain(p, 'oiq', xp, report.growth);
