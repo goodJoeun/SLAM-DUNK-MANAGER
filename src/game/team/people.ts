@@ -53,9 +53,10 @@ const KNOWN_TRAIT = new Map(KNOWN.flatMap(([names, trait]) => names.map((n) => [
 // 강백호(입학 때 종합 50)의 성장, 전원 AI 운영 시드 4개 평균 (입학 / 인터하이 본선 / 2학년 / 3학년 / 졸업, 같은 해 서태웅 2학년 81 · 3학년 87):
 //   배율 없음        50 / 54 / 59 / 69 / 77  인터하이에 벤치, 졸업할 때까지 서태웅에 한참 못 미친다
 //   5배, 50→80     50 / 67 / 79 / 87 / 91  인터하이 본선부터 주전, 3학년에 서태웅과 어깨를 나란히 한다
+//   5배, 50→62     첫해 대회부터 주전(인터하이 무렵 64)이고 졸업할 때 82~83: 서태웅(졸업 89)에는 못 미치는 주전급으로 끝난다 (지금 값)
 // 배율을 고르게 3배로 두면 인터하이 무렵 62로 아직 더디고 졸업 무렵만 94로 치솟는다: 초보일 때 크게, 기본기를 익히면 줄어드는 게 원작에 맞다.
 export interface FastGrowth { max: number; from: number; until: number }
-const KANG: FastGrowth = { max: 5, from: 50, until: 80 };
+const KANG: FastGrowth = { max: 5, from: 50, until: 62 };
 export const FAST_GROWTH: Record<string, FastGrowth> = { 강백호: KANG, '사쿠라기 하나미치': KANG };
 // ovr: 지금 종합 능력치 (빨리 자라는 선수일 때만 계산한다)
 export function growthBoost(name: string, ovr: () => number) {

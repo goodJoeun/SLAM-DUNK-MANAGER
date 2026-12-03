@@ -9,12 +9,14 @@
 import { createCareer, playDay, SEASON } from '../../src/game/career/season.ts';
 import { RECRUIT_MODEL, SCHOOL, teamOverall } from '../../src/game/team/school.ts';
 import { overall, simulateGame } from '../../src/game/match/engine.ts';
+import { FAST_GROWTH } from '../../src/game/team/people.ts';
 import type { Career } from '../../src/game/types.ts';
 
 // 조정안 비교: TUNE='{"school":{...},"recruit":{...}}' 로 SCHOOL·RECRUIT_MODEL 값을 덮어쓴다
-const TUNE = JSON.parse(process.env.TUNE ?? '{}') as { school?: object; recruit?: object };
+const TUNE = JSON.parse(process.env.TUNE ?? '{}') as { school?: object; recruit?: object; fast?: object };
 Object.assign(SCHOOL, TUNE.school);
 Object.assign(RECRUIT_MODEL, TUNE.recruit);
+Object.assign(FAST_GROWTH['강백호'], TUNE.fast);
 const SEEDS = Number(process.argv[2] ?? 6);
 const prefecture = process.argv[3] ?? SEASON.prefecture;
 const YEARS = SEASON.campaignYears;
