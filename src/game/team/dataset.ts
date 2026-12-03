@@ -1,6 +1,6 @@
 // 데이터 파일(src/game/data/*.ts)의 학교·선수 명세를 실제 팀으로 만든다.
 import { ARCHETYPE, RATING_KEYS } from './generate.ts';
-import { newPlayer, setLineup, SCHOOL } from './school.ts';
+import { growthRate, newPlayer, setLineup, SCHOOL } from './school.ts';
 import { randomName } from './names.ts';
 import { ORIGINAL } from '../data/original.ts';
 import type { Rng } from '../rng.ts';
@@ -16,9 +16,24 @@ export const originYear = (state: Career) => state.originYear ?? 1;
 // 명세의 선수가 year년차에 몇 학년인가 (1보다 작으면 아직 입학 전, 3보다 크면 졸업한 뒤)
 const gradeIn = (state: Career, spec: PlayerSpec, year = state.year) => spec.year + year - originYear(state);
 
+// 원작 시점 전의 원작 선수는 덜 자란 상태로 만든다. 그때부터 전원 AI 운영으로 자라 원작 시점에 원작 능력에 닿도록,
+// 한 해에 실제로 크는 만큼만 되돌린다: 한 해의 성장 = perYear × 성장 속도(잠재력·학년, school.ts growthRate).
+// 수준이 slowFrom을 넘으면 그만큼 덜 큰다 (높은 능력치는 올리기 어렵다).
+// scripts/balance/origin-growth.ts로 맞췄다. 원작 시점에 원작 3학년·2학년 모두 평균 차이가 0 안팎이 되게 했다.
+// (한 해 growthPerYear만큼 되돌리면 원작 3학년이 원작 시점에 평균 5쯤 모자랐다)
+export const YOUTH = { perYear: 5.25, slowFrom: 75, slowSpan: 30 };
+function youngerLevel(spec: PlayerSpec, grade: number) {
+  let level = spec.level;
+  for (let year = spec.year - 1; year >= grade; year--) { // year학년 동안 자란 만큼 되돌린다
+    const slow = Math.max(0.1, 1 - Math.max(0, level - YOUTH.slowFrom) / YOUTH.slowSpan);
+    level -= YOUTH.perYear * growthRate(spec.potential, year) * slow;
+  }
+  return level;
+}
+
 // 명세에 적힌 선수 한 명. grade = 지금 학년 (명세의 학년보다 높으면 그만큼 성장한 상태, 낮으면 그만큼 덜 자란 상태)
 function fixedPlayer(state: Career, spec: PlayerSpec, grade: number): Player {
-  const level = spec.level + SCHOOL.growthPerYear * (grade - spec.year);
+  const level = grade < spec.year ? youngerLevel(spec, grade) : spec.level + SCHOOL.growthPerYear * (grade - spec.year);
   const ratings = {} as Ratings; // 아래에서 전 능력치를 채운다
   for (const k of RATING_KEYS) {
     // 대인 수비·팀 수비 보정을 따로 적지 않은 선수는 수비IQ 보정을 그대로 따른다

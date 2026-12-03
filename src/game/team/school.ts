@@ -242,7 +242,9 @@ function gain(p: Player, key: RatingKey, amount: number, events?: GrowthEvent[])
   }
 }
 
-const talent = (p: Player) => (0.6 + (0.8 * p.potential) / 100) * (GROWTH.yearFactor[p.year] ?? 1);
+// 성장 속도: 잠재력이 높을수록, 저학년일수록 빨리 큰다
+export const growthRate = (potential: number, year: number) => (0.6 + (0.8 * potential) / 100) * (GROWTH.yearFactor[year] ?? 1);
+const talent = (p: Player) => growthRate(p.potential, p.year);
 
 function maybeInjure(rng: Rng, p: Player, chance: number, report: { injuries: InjuryEvent[] }) {
   if (!rng.chance(chance * (1.6 - p.condition / 100) * injuryRisk(p))) return;
