@@ -5,6 +5,7 @@
 //   idle    아무것도 하지 않는다: 훈련은 AI 코치, 전술은 부임 때 그대로, 상대 분석·영입 없음
 //   casual  훈련을 직접 짜고(지치면 휴식), 공식전마다 코치 조언(분석 없이)대로 전술을 바꾸고, 유망주 2명을 고른다
 //   skilled casual + 공식전 전 훈련일을 상대 분석에 쓰고, 분석을 반영한 조언대로 전술을 정한다
+//   expert  skilled + 같은 메뉴를 나흘씩 묶어 하고(집중 훈련), 컨디션이 좋으면 강하게 훈련하고, 선수마다 가장 약한 분야를 개인 훈련으로 지정한다
 // casual·skilled는 해마다 코치도 영입한다: 빈 자리를 별이 많은 후보로 채우고, 더 나은 후보가 있으면 가장 약한 코치와 바꾸고, 코치가 있는 메뉴를 더 자주 훈련한다.
 //   COACH=0 이면 코치를 영입하지 않는다 (부임 때 있던 코치만).
 // 경기는 모두 자동 진행이다 (직접 지휘하는 교체·작전 타임·경기 중 전술 변경은 재지 않는다).
@@ -17,8 +18,9 @@ import { PROGRAMS, setLineup, teamOverall } from '../../src/game/team/school.ts'
 import type { DayDecision } from '../../src/game/career/season.ts';
 import type { Career, ProgramKey } from '../../src/game/types.ts';
 
-type Level = 'idle' | 'casual' | 'skilled';
-const LEVELS: Level[] = ['idle', 'casual', 'skilled'];
+type Level = 'idle' | 'casual' | 'skilled' | 'expert';
+const LEVELS: Level[] = (process.env.LEVELS?.split(',') as Level[] | undefined) ?? ['idle', 'casual', 'skilled', 'expert'];
+const TEAM_MENU = ['shooting', 'inside', 'ballwork', 'defense', 'tactics'] as ProgramKey[];
 interface YearRow { goal: number; times: number; grade: number; best: string; trust: number; ovr: number; prestige: number; w: number; l: number; ow: number; ol: number; national: number; titles: number; finishes: string[] }
 interface Row { pref: string; team: string; index: number; rank: number; ovr0: number; level: Level; seed: number; years: YearRow[] }
 
@@ -51,6 +53,13 @@ function campaign(pref: string, index: number, seed: number, level: Level): Row 
           const coached = staffOf(s).map((c) => c.role).filter((r) => (menu as string[]).includes(r)) as ProgramKey[];
           cycle = [...coached, ...coached, ...menu];
         }
+        if (level === 'expert') {
+          cycle = cycle.flatMap((k) => [k, k, k, k]); // 나흘씩 묶는다
+          for (const p of me(s).players) {
+            const avg = (k: ProgramKey) => PROGRAMS[k].keys.reduce((a, r) => a + p.ratings[r], 0) / PROGRAMS[k].keys.length;
+            p.focus = [...TEAM_MENU].sort((a, b) => avg(a) - avg(b))[0];
+          }
+        }
         void slotsFor;
       }
     }
@@ -60,14 +69,17 @@ function campaign(pref: string, index: number, seed: number, level: Level): Row 
       if (day.userTrains) {
         const fit = me(s).players.filter((p) => !p.injuredDays);
         const cond = fit.reduce((sum, p) => sum + p.condition, 0) / fit.length;
-        if (level === 'skilled' && day.prep?.canScout) decision = { events: false, program: 'scout' };
+        const scouts = level === 'skilled' || level === 'expert';
+        const hard = level === 'expert' && cond >= 85 && (day.daysToNextMatch ?? 9) > 2;
+        if (scouts && day.prep?.canScout) decision = { events: false, program: 'scout' };
         else if (cond < 55) decision = { events: false, program: 'rest' };
         else if (day.daysToNextMatch === 1) decision = cond < 85 ? { events: false, program: 'rest' } : { events: false, program: cycle[turn++ % cycle.length], intensity: 'light' };
-        else decision = { events: false, program: cycle[turn++ % cycle.length], intensity: 'normal' };
+        else decision = { events: false, program: cycle[turn++ % cycle.length], intensity: hard ? 'hard' : 'normal' };
       } else if (day.userMatch?.official) {
         const opp = s.teams[day.userMatch.opponentId];
         const days = s.prep?.[opp.id] ?? 0;
-        const tip = adviseTactics(me(s), opp, level === 'skilled' ? days : 0, seed * 7919 + s.dayIndex * 31 + s.year, level === 'skilled' ? (day.prep?.opponentId === opp.id ? day.prep.bonus : 0) : 0);
+        const sk = level === 'skilled' || level === 'expert';
+        const tip = adviseTactics(me(s), opp, sk ? days : 0, seed * 7919 + s.dayIndex * 31 + s.year, sk ? (day.prep?.opponentId === opp.id ? day.prep.bonus : 0) : 0);
         me(s).tactics = { ...me(s).tactics, focus: tip.focus, defense: tip.defense, pace: tip.pace };
       }
     }
@@ -125,5 +137,5 @@ if (process.argv[2] === 'report') {
   const seeds = Number(process.argv[4] ?? 3);
   const from = Number(process.argv[5] ?? 0);
   const to = Number(process.argv[6] ?? 15);
-  for (let index = from; index <= to; index++) for (let seed = 1; seed <= seeds; seed++) for (const level of LEVELS) console.log(JSON.stringify(campaign(pref, index, seed, level)));
+  for (let index = from; index <= to; index++) for (let seed = Number(process.env.SEED_FROM ?? 1); seed <= seeds; seed++) for (const level of LEVELS) console.log(JSON.stringify(campaign(pref, index, seed, level)));
 }
