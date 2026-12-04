@@ -347,11 +347,14 @@ export function overnight(team: Team) {
 }
 
 // AI 감독의 훈련 선택: 지쳤으면 쉬고, 아니면 메뉴를 고루 돌린다
-export function aiTraining(rng: Rng, team: Team, matchTomorrow = false): TrainingChoice {
+// 내 팀을 맡은 AI 코치(감독이 훈련을 맡겼을 때)는 무리하지 않는다: 강하게 훈련하지 않는다.
+// 다른 학교의 AI 감독과 같게 두면, 맡기는 쪽이 메뉴를 직접 고르고 보통 강도로 하는 감독보다 더 키워 직접 운영할 이유가 없었다 (scripts/balance/difficulty.ts)
+export const AI_TRAINING = { hardChance: 0.2, delegatedHardChance: 0 };
+export function aiTraining(rng: Rng, team: Team, matchTomorrow = false, delegated = false): TrainingChoice {
   const fit = team.players.filter((p) => !p.injuredDays);
   const condition = mean(fit.map((p) => p.condition));
   if (condition < 55 || (matchTomorrow && condition < 85)) return { program: 'rest', intensity: 'normal' };
   const menu = (Object.keys(PROGRAMS) as ProgramKey[]).filter((k) => k !== 'rest' && k !== 'scout');
-  const intensity = matchTomorrow ? 'light' : rng.chance(0.2) ? 'hard' : 'normal'; // 경기 전날은 가볍게
+  const intensity = matchTomorrow ? 'light' : rng.chance(delegated ? AI_TRAINING.delegatedHardChance : AI_TRAINING.hardChance) ? 'hard' : 'normal'; // 경기 전날은 가볍게
   return { program: menu[rng.int(0, menu.length - 1)], intensity };
 }

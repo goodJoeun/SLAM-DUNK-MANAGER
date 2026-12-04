@@ -183,7 +183,7 @@ export default function TrainingView({ S, act }: ViewProps) {
               : (
                 <div className="row">
                   <button className="btn primary" onClick={() => act('train')}>이 메뉴로 하루 진행</button>
-                  <button className="btn" onClick={() => act('auto')}>{d?.daysToNextMatch == null ? '졸업식까지' : '다음 경기까지'} AI 코치에게 맡기기</button>
+                  <button className="btn" onClick={() => act('auto')} title="AI 코치는 그날그날 메뉴를 바꾸고 강하게는 훈련하지 않습니다">{d?.daysToNextMatch == null ? '졸업식까지' : '다음 경기까지'} AI 코치에게 맡기기</button>
                 </div>
               )}
           </Panel>}

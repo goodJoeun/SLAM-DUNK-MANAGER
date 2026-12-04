@@ -935,7 +935,7 @@ export function playDay(state: Career, decision: DayDecision = {}): DayReport | 
     const matchTomorrow = tomorrow?.type === 'official' || (mine && tomorrow?.type === 'practice');
     let choice: TrainingChoice = mine && decision.program
       ? { program: decision.program, intensity: decision.intensity ?? 'normal' }
-      : aiTraining(ctx.rng, team, matchTomorrow);
+      : aiTraining(ctx.rng, team, matchTomorrow, mine);
     if (mine && state.forcedRest) choice = { program: 'rest', intensity: 'normal' }; // 사건의 결과로 오늘은 쉰다
     const coach = mine ? staffEffects(state.staff ?? []) : aiStaffEffects(team.prestige);
     const result = trainTeam(ctx.rng, team, choice.program, choice.intensity, { camp: day.camp, skip: mine && state.retired ? isRetired : undefined, coach });
