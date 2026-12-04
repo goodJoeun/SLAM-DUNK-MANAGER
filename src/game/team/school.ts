@@ -152,10 +152,11 @@ const strongOvr = (prestige: number) => RECRUIT_MODEL.strong + RECRUIT_MODEL.eli
 const recruitStrength = (prestige: number) => clamp((prestige - RECRUIT_MODEL.weakAt) / (RECRUIT_MODEL.strongAt - RECRUIT_MODEL.weakAt), 0, 1);
 // 종합 능력치 목표를 newPlayer에 넘길 수준 값으로 바꾼다
 const levelFor = (ovr: number) => ovr - RECRUIT_MODEL.ovrOffset + SCHOOL.freshmanGap;
+// 이 학교에 들어오는 보통 신입생의 종합 능력치 기준 ('tiered' 규칙)
+export const recruitOvr = (prestige: number) => RECRUIT_MODEL.weakRest + (strongOvr(prestige) - RECRUIT_MODEL.weakRest) * recruitStrength(prestige);
 // 이 학교에 들어오는 보통 신입생의 수준 (newPlayer에 넘기는 값). 유망주 명단도 이 값을 기준으로 만든다.
 export function recruitLevel(prestige: number) {
-  const M = RECRUIT_MODEL;
-  return M.mode === 'tiered' ? levelFor(M.weakRest + (strongOvr(prestige) - M.weakRest) * recruitStrength(prestige)) : prestige;
+  return RECRUIT_MODEL.mode === 'tiered' ? levelFor(recruitOvr(prestige)) : prestige;
 }
 
 // starChance: 신입생 한 명이 특급일 확률. stars에 특급 신입생의 id를 담아 준다.

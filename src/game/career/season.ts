@@ -20,7 +20,7 @@
 import { makeRng } from '../rng.ts';
 import { createGame, overall, simulateGame } from '../match/engine.ts';
 import {
-  createSchool, setLineup, recruitClass, pickTactics, teamOverall, newPlayer, SCHOOL, starRecruitChance, recruitLevel,
+  createSchool, setLineup, recruitClass, pickTactics, teamOverall, newPlayer, SCHOOL, starRecruitChance, recruitLevel, recruitOvr,
   trainTeam, applyMatch, overnight, aiTraining,
 } from '../team/school.ts';
 import { bracketOrder, roundRobin, standings, roundName, BYE } from './competition.ts';
@@ -279,12 +279,17 @@ function reviewYear(state: Career): YearReview {
 // 예전에는 보통 신입생보다 못한 유망주(눈높이 -6, -3)가 가장 잘 와서 고르기 쉬웠고, 온 선수가 정원을 차지해 그 자리의 특급 신입생과
 // 포지션 배정을 잃었다. 그래서 영입해도 5년 성적이 오르지 않았다 (시드 24개: 3~5년차 전력 -0.6~+0.3).
 // 지금 값: 유망주는 모두 보통 신입생 이상이고 잠재력이 높으며, 눈높이가 높아도 너무 안 오지는 않는다 -> 3~5년차 전력 +1.4~1.8 (코치 영입과 비슷)
-export const RECRUITING = { prospects: 8, maxTargets: 2, base: 0.6, perLevel: 0.025, perTrust: 0.004, offsets: [0, 2, 4, 6, 8, 10, 13, 16], potential: 65 };
+// maxOvr: 가장 높은 유망주의 종합 능력치 기준. 신입생 기준이 높은 명문은 눈높이를 이 안으로 줄인다
+//   (줄이지 않으면 산왕의 유망주가 평균 75·최고 92에 종합 80이 45% 확률로 와서, 영입만으로 3~5년차 전력이 6 가까이 올랐다)
+export const RECRUITING = { prospects: 8, maxTargets: 2, base: 0.6, perLevel: 0.025, perTrust: 0.004, offsets: [0, 2, 4, 6, 8, 10, 13, 16], potential: 65, maxOvr: 70 };
 
 function makeProspects(state: Career, rng: Rng): Prospect[] {
   const prestige = state.teams[state.userTeamId].prestige;
   const positions = shuffle(rng, [1, 2, 3, 4, 5, rng.int(1, 5), rng.int(1, 5), rng.int(1, 5)]);
-  return shuffle(rng, [...RECRUITING.offsets]).slice(0, RECRUITING.prospects).map((offset, i) => {
+  const top = Math.max(...RECRUITING.offsets);
+  const room = clamp(RECRUITING.maxOvr - recruitOvr(prestige), 2, top); // 눈높이를 넣을 수 있는 폭
+  return shuffle(rng, [...RECRUITING.offsets]).slice(0, RECRUITING.prospects).map((raw, i) => {
+    const offset = (raw * room) / top;
     const level = Math.min(80, prestige + offset);
     // 능력치는 우리 학교에 들어오는 보통 신입생의 수준을 기준으로, 눈높이만큼 오르내린다
     const player = newPlayer(rng, state, positions[i % positions.length], recruitLevel(prestige) + offset);
