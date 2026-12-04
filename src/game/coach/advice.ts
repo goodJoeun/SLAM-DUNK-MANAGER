@@ -3,7 +3,13 @@
 import { simulateGame } from '../match/engine.ts';
 import type { Defense, Focus, Tactics, Team } from '../types.ts';
 
-export const ADVICE = { baseGames: 24, gamesPerScoutDay: 24 };
+// keepMargin: 고른 전술이 지금 전술보다 keepMargin × √(모의 경기 수)승을 넘게 더 이기지 못하면 지금 전술을 그대로 권한다.
+//   선택지 열두 개 가운데 가장 잘 나온 것을 고르면 운으로 앞선 것이 뽑히기 쉽다. 분석 없이(24경기) 거의 다 이기는 약한 상대에게는
+//   열두 번 중 다섯 번이 지금 전술보다 2%p 넘게 나쁜 조언이었다. 운의 폭은 경기 수의 제곱근만큼 커지므로 기준도 그렇게 잡는다
+//   (경기 수에 비례하게 잡으면 분석을 많이 한 날의 좋은 조언까지 막았다)
+export const ADVICE = { baseGames: 24, gamesPerScoutDay: 24, keepMargin: 0.7 };
+// 조언과 지금 전술의 승수 차이가 이만큼 이하면 우연일 수 있다 (전술 화면의 안내도 이 기준을 쓴다)
+export const adviceNoise = (games: number) => ADVICE.keepMargin * Math.sqrt(games);
 
 export interface TacticsAdvice {
   focus: Focus;
@@ -11,6 +17,7 @@ export interface TacticsAdvice {
   pace: number;
   games: number; // 선택지 하나당 돌려 본 모의 경기 수
   wins: number; // 그중 조언한 전술로 이긴 경기 수
+  kept: boolean; // 다른 전술이 확실히 낫지 않아 지금 전술을 그대로 권했다
 }
 
 // 한 전술로 모의 경기를 games번 돌려 이긴 횟수. 조언과 같은 시드 묶음을 쓰므로 조언 전술의 전적과 바로 견줄 수 있다.
@@ -40,5 +47,12 @@ export function adviseTactics(team: Team, opponent: Team, scoutDays = 0, seed = 
   const focus = best(FOCUSES, (f) => ({ focus: f, defense: 'man', pace: 0 }));
   const defense = best(DEFENSES, (d) => ({ focus, defense: d, pace: 0 }));
   const pace = best([0, -1, 1], (p) => ({ focus, defense, pace: p }));
-  return { focus, defense, pace, games, wins: wins({ focus, defense, pace }) };
+  const top = wins({ focus, defense, pace });
+  const now = { focus: team.tactics.focus ?? 'balanced', defense: team.tactics.defense ?? 'man', pace: Math.round(team.tactics.pace ?? 0) };
+  const same = now.focus === focus && now.defense === defense && now.pace === pace;
+  if (!same) {
+    const current = wins(now);
+    if (top - current <= adviceNoise(games)) return { ...now, games, wins: current, kept: true };
+  }
+  return { focus, defense, pace, games, wins: top, kept: false };
 }

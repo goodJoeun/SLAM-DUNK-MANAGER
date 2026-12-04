@@ -5,7 +5,7 @@ import type { Composites, Defense, Focus, Player } from '@/game/types';
 import Court from '@/components/court/Court';
 import { today, userMatchDays } from '@/game/career/season';
 import { scoutReport } from '@/game/coach/scouting';
-import { adviseTactics, mockWins } from '@/game/coach/advice';
+import { adviceNoise, adviseTactics, mockWins } from '@/game/coach/advice';
 import type { TacticsAdvice } from '@/game/coach/advice';
 import { Attr, CondBar, DEFENSE, FOCUS, Icon, PACE, POS, PageTitle, Panel, PosBadge, Seg, Select, TacticSelects, mean, usePhone, userTeam } from '@/components/shared/ui';
 import type { ViewProps } from '@/components/shared/ui';
@@ -118,7 +118,8 @@ export default function TacticsView({ S, act }: ViewProps) {
   const nextId = day?.userMatch?.opponentId ?? prep?.opponentId;
   const sparring = (nextId ? S.career.teams[nextId] : undefined) ?? rivals[Math.floor(rivals.length / 2)];
   const scoutDays = prep && prep.opponentId === sparring.id ? prep.days : 0;
-  const adviceKey = `${S.career.year}-${S.career.dayIndex}-${sparring.id}-${scoutDays}-${starters.map((p) => p.id).join(',')}-${t.keyPlayerId ?? ''}-${t.denyPlayerId ?? ''}-${t.denyDefenderId ?? ''}`;
+  // 조언은 지금 전술과 견줘 확실히 나을 때만 바꾸라고 하므로, 지금 전술이 바뀌면 다시 계산한다
+  const adviceKey = `${S.career.year}-${S.career.dayIndex}-${sparring.id}-${scoutDays}-${starters.map((p) => p.id).join(',')}-${t.keyPlayerId ?? ''}-${t.denyPlayerId ?? ''}-${t.denyDefenderId ?? ''}-${t.focus}-${t.defense}-${t.pace}`;
   const [advice, setAdvice] = useState<{ key: string; tip: TacticsAdvice } | null>(null);
   useEffect(() => {
     const timer = setTimeout(() => setAdvice({ key: adviceKey, tip: adviseTactics(team, sparring, scoutDays, S.career.seed + S.career.dayIndex * 1000, prep?.bonus ?? 0) }), 30);
@@ -213,7 +214,7 @@ export default function TacticsView({ S, act }: ViewProps) {
                       <span><b>{FOCUS[tip.focus]}</b> 공격 · <b>{DEFENSE[tip.defense]}</b> 수비 · <b>{PACE.find(([k]) => k === String(tip.pace))?.[1]}</b> 템포</span>
                       <span className="hint">{nextId ? `${sparring.name}전` : '현 내 중간 수준의 상대'} 모의 {tip.games}경기 {tip.wins}승{!follows && current != null ? ` · 지금 전술 ${current}승` : ''}</span>
                       {follows
-                        ? <span className="pill good" style={{ width: 'fit-content' }}>지금 전술이 추천과 같습니다</span>
+                        ? <span className="pill good" style={{ width: 'fit-content' }}>{tip.kept ? '지금 전술을 그대로 쓰라고 합니다' : '지금 전술이 추천과 같습니다'}</span>
                         : <span><button className="btn small primary" onClick={() => { act('tactic', 'focus', tip.focus); act('tactic', 'defense', tip.defense); act('tactic', 'pace', String(tip.pace)); }}>추천대로 바꾸기</button></span>}
                     </>
                   ) : <span>코치가 모의 경기를 돌려 보는 중입니다…</span>}
@@ -233,14 +234,14 @@ export default function TacticsView({ S, act }: ViewProps) {
                 <span>
                   선발 다섯 명은 {lean > 0.03 ? '안쪽 득점' : lean < -0.03 ? '외곽슛' : '안팎 고른 득점'}에 강합니다.{' '}
                   {tip
-                    ? <>{nextId ? <><b>{sparring.name}</b>전을</> : <>현 내 중간 수준의 상대를</>} 가정해 모의 경기를 돌려 보니 공격은 <b>{FOCUS[tip.focus]}</b>, 수비는 <b>{DEFENSE[tip.defense]}</b>, 템포는 <b>{PACE.find(([k]) => k === String(tip.pace))?.[1]}</b>{tip.pace === 0 ? '이' : '가'} 가장 잘 통했습니다.</>
+                    ? <>{nextId ? <><b>{sparring.name}</b>전을</> : <>현 내 중간 수준의 상대를</>} 가정해 모의 경기를 돌려 보니 {tip.kept ? <>지금 전술보다 확실히 나은 전술이 없어, 지금 전술을 그대로 쓰라고 합니다.</> : <>공격은 <b>{FOCUS[tip.focus]}</b>, 수비는 <b>{DEFENSE[tip.defense]}</b>, 템포는 <b>{PACE.find(([k]) => k === String(tip.pace))?.[1]}</b>{tip.pace === 0 ? '이' : '가'} 가장 잘 통했습니다.</>}</>
                     : <>코치가 모의 경기를 돌려 보는 중입니다…</>}
                 </span>
                 {tip && (
                   <span>
                     모의 {tip.games}경기: 조언 전술 <b>{tip.wins}승</b>
                     {!follows && <> · 지금 전술 <b>{current == null ? '…' : `${current}승`}</b></>}
-                    {follows ? ' (지금 쓰는 전술)' : edge == null ? '' : edge < 0 ? ' — 모의 경기에서는 지금 전술이 더 나았습니다.' : edge * 8 <= tip.games ? ' — 차이가 작아 우연일 수 있습니다.' : edge * 4 >= tip.games ? ' — 차이가 큽니다.' : ' — 조언 쪽이 조금 낫습니다.'}
+                    {follows ? ' (지금 쓰는 전술)' : edge == null ? '' : edge < 0 ? ' — 모의 경기에서는 지금 전술이 더 나았습니다.' : edge <= adviceNoise(tip.games) ? ' — 차이가 작아 우연일 수 있습니다.' : edge * 4 >= tip.games ? ' — 차이가 큽니다.' : ' — 조언 쪽이 조금 낫습니다.'}
                   </span>
                 )}
                 {tip && <span className="hint">선택지마다 {tip.games}경기씩만 돌려 본 결과라 빗나갈 수 있고, 조언이 늘 가장 좋은 전술인 것도 아닙니다. 공식전 상대를 분석한 날이 늘수록 더 많이 돌려 봅니다.</span>}
