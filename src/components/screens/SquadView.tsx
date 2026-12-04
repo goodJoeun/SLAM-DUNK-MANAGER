@@ -116,7 +116,7 @@ function RecruitPanel({ c, act }: { c: Career; act: Act }) {
       </Panel>
       <Panel title="내년 선수단 전망">
         <p className="muted">
-          3학년 {leaving.length}명이 졸업하고 신입생 {Math.max(SCHOOL.classSize, originals.length)}명 안팎이 들어옵니다.
+          3학년 {leaving.length}명이 졸업하고 신입생 {Math.max(SCHOOL.classSize, originals.length)}명 안팎이 들어옵니다{targets.length > 0 && <> (영입에 성공한 유망주는 이와 별도)</>}.
           {originals.length > 0 && <> 원작 선수 <b>{originals.map((p) => p.name).join(', ')}</b>의 입학이 정해져 있습니다.</>} 남는 선수의 포지션별 인원:
         </p>
         <div className="row" style={{ gap: 16, flexWrap: 'wrap' }}>
@@ -125,7 +125,7 @@ function RecruitPanel({ c, act }: { c: Career; act: Act }) {
       </Panel>
       <p className="hint d-only">
         영입 목표는 {RECRUITING.maxTargets}명까지 정할 수 있고, 학년이 바뀔 때 결과가 나옵니다. 학교 수준({team.prestige})이 높을수록, 교장의 신임({c.trust ?? 50})이 클수록 잘 옵니다.
-        목표로 삼지 않은 자리와 영입에 실패한 자리는 코치가 부족한 포지션 위주로 채웁니다.
+        영입한 유망주는 정원 밖으로 더 받으므로 다른 신입생 자리를 빼앗지 않습니다. 유망주는 모두 보통 신입생보다 낫고 잠재력도 높은 편이며, 수준이 높을수록 잘 오지 않습니다.
       </p>
     </>
   );

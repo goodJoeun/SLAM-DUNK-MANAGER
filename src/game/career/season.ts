@@ -274,17 +274,22 @@ function reviewYear(state: Career): YearReview {
 // ---------- 신입생 스카우트 ----------
 // 해마다 중학 유망주 후보가 생기고, 감독은 그중 몇 명을 영입 목표로 정한다.
 // 연말에 목표마다 영입을 시도한다. 학교 수준이 유망주의 눈높이(level)보다 높을수록, 교장의 신임이 클수록 잘 온다.
-// 온 선수는 신입생 자리를 차지하고, 나머지 자리는 예전처럼 부족한 포지션 위주로 채운다.
-export const RECRUITING = { prospects: 8, maxTargets: 2, base: 0.6, perLevel: 0.04, perTrust: 0.004 };
-const PROSPECT_OFFSETS = [-6, -3, 0, 0, 3, 5, 8, 12]; // 우리 학교 수준 대비 유망주의 눈높이
+// 온 선수는 정원(SCHOOL.classSize) 밖으로 더 받는다. 정원은 예전처럼 부족한 포지션 위주로 채운다.
+// offsets: 우리 학교의 보통 신입생 대비 유망주의 수준(눈높이). potential: 유망주 잠재력의 평균
+// 예전에는 보통 신입생보다 못한 유망주(눈높이 -6, -3)가 가장 잘 와서 고르기 쉬웠고, 온 선수가 정원을 차지해 그 자리의 특급 신입생과
+// 포지션 배정을 잃었다. 그래서 영입해도 5년 성적이 오르지 않았다 (시드 24개: 3~5년차 전력 -0.6~+0.3).
+// 지금 값: 유망주는 모두 보통 신입생 이상이고 잠재력이 높으며, 눈높이가 높아도 너무 안 오지는 않는다 -> 3~5년차 전력 +1.4~1.8 (코치 영입과 비슷)
+export const RECRUITING = { prospects: 8, maxTargets: 2, base: 0.6, perLevel: 0.025, perTrust: 0.004, offsets: [0, 2, 4, 6, 8, 10, 13, 16], potential: 65 };
 
 function makeProspects(state: Career, rng: Rng): Prospect[] {
   const prestige = state.teams[state.userTeamId].prestige;
   const positions = shuffle(rng, [1, 2, 3, 4, 5, rng.int(1, 5), rng.int(1, 5), rng.int(1, 5)]);
-  return shuffle(rng, [...PROSPECT_OFFSETS]).slice(0, RECRUITING.prospects).map((offset, i) => {
+  return shuffle(rng, [...RECRUITING.offsets]).slice(0, RECRUITING.prospects).map((offset, i) => {
     const level = Math.min(80, prestige + offset);
     // 능력치는 우리 학교에 들어오는 보통 신입생의 수준을 기준으로, 눈높이만큼 오르내린다
-    return { player: newPlayer(rng, state, positions[i % positions.length], recruitLevel(prestige) + offset), level };
+    const player = newPlayer(rng, state, positions[i % positions.length], recruitLevel(prestige) + offset);
+    player.potential = Math.round(clamp(rng.gauss(RECRUITING.potential, 12), 10, 95));
+    return { player, level };
   });
 }
 
@@ -1021,7 +1026,7 @@ function endYear(state: Career, rng: Rng): YearSummary {
     // 올해 성적이 좋았던 학교일수록 처음부터 능력치가 높은 신입생이 올 확률이 높다
     const starChance = starRecruitChance(state.yearPoints[id] ?? 0);
     const stars: string[] = [];
-    const rest = Math.max(0, SCHOOL.classSize - originals.length - joined.length);
+    const rest = Math.max(0, SCHOOL.classSize - originals.length); // 영입한 유망주는 정원 밖이다
     const recruits = [...originals, ...joined, ...recruitClass(rng, state, team, rest, starChance, stars)];
     // 원작 선수의 입학으로 정원이 차서 아무도 없는 포지션이 생기면 그 자리에 한 명을 더 받는다
     // (원작 2년 전의 북산은 파워포워드가 모두 3학년이라, 이듬해 원작 선수 네 명이 입학하면 강백호가 올 때까지 파워포워드가 없었다)
