@@ -8,6 +8,7 @@
 //   expert  skilled + 같은 메뉴를 나흘씩 묶어 하고(집중 훈련), 컨디션이 좋으면 강하게 훈련하고, 선수마다 가장 약한 분야를 개인 훈련으로 지정한다
 // casual·skilled는 해마다 코치도 영입한다: 빈 자리를 별이 많은 후보로 채우고, 더 나은 후보가 있으면 가장 약한 코치와 바꾸고, 코치가 있는 메뉴를 더 자주 훈련한다.
 //   COACH=0 이면 코치를 영입하지 않는다 (부임 때 있던 코치만).
+//   OFF=tactics,coach,recruit,train 원인 가르기: 감독이 하는 일 가운데 적은 것을 하지 않는다 (train은 훈련을 AI 코치에게 맡긴다)
 // 경기는 모두 자동 진행이다 (직접 지휘하는 교체·작전 타임·경기 중 전술 변경은 재지 않는다).
 import { readFileSync } from 'node:fs';
 import { coachPoolOf, createCareer, hireCoach, playDay, playablePrefectures, prospectsOf, recruitChance, releaseCoach, seasonGoal, staffOf, today, toggleRecruitTarget } from '../../src/game/career/season.ts';
@@ -18,6 +19,8 @@ import { PROGRAMS, setLineup, teamOverall } from '../../src/game/team/school.ts'
 import type { DayDecision } from '../../src/game/career/season.ts';
 import type { Career, ProgramKey } from '../../src/game/types.ts';
 
+const OFF = new Set((process.env.OFF ?? '').split(',').filter(Boolean));
+if (OFF.has('coach')) process.env.COACH = '0';
 type Level = 'idle' | 'casual' | 'skilled' | 'expert';
 const LEVELS: Level[] = (process.env.LEVELS?.split(',') as Level[] | undefined) ?? ['idle', 'casual', 'skilled', 'expert'];
 const TEAM_MENU = ['shooting', 'inside', 'ballwork', 'defense', 'tactics'] as ProgramKey[];
@@ -29,7 +32,7 @@ const me = (s: Career) => s.teams[s.userTeamId];
 function campaign(pref: string, index: number, seed: number, level: Level): Row {
   const s = createCareer({ seed, dataset: 'original', prefecture: pref, userTeamIndex: index });
   const rank = [...s.regionIds].sort((a, b) => teamOverall(s.teams[b]) - teamOverall(s.teams[a])).indexOf(s.userTeamId) + 1;
-  const row: Row = { pref, team: me(s).name, index, rank, ovr0: teamOverall(me(s)), level, seed, years: [] };
+  const row: Row = { pref, team: me(s).name, index, rank, ovr0: teamOverall(me(s)), level: (OFF.size ? `${level}-${[...OFF].join('-')}` : level) as Level, seed, years: [] };
   const menu = (Object.keys(PROGRAMS) as ProgramKey[]).filter((k) => k !== 'rest' && k !== 'scout');
   let turn = 0;
   let cycle: ProgramKey[] = menu;
@@ -41,7 +44,7 @@ function campaign(pref: string, index: number, seed: number, level: Level): Row 
       if (level !== 'idle') {
         // 올 가능성과 실력을 함께 보고 유망주 2명을 고른다
         const picks = [...prospectsOf(s)].sort((a, b) => recruitChance(s, b) * overall(b.player) - recruitChance(s, a) * overall(a.player)).slice(0, 2);
-        for (const p of picks) toggleRecruitTarget(s, p.player.id);
+        if (!OFF.has('recruit')) for (const p of picks) toggleRecruitTarget(s, p.player.id);
         if (process.env.COACH !== '0') {
           for (const c of [...coachPoolOf(s)].sort((a, b) => b.stars - a.stars)) {
             if (hireBlock(s, staffOf(s), c) === '코치 자리가 없습니다') {
@@ -66,7 +69,7 @@ function campaign(pref: string, index: number, seed: number, level: Level): Row 
     let decision: DayDecision = { events: false };
     if (level !== 'idle') {
       setLineup(me(s));
-      if (day.userTrains) {
+      if (day.userTrains && !OFF.has('train')) {
         const fit = me(s).players.filter((p) => !p.injuredDays);
         const cond = fit.reduce((sum, p) => sum + p.condition, 0) / fit.length;
         const scouts = level === 'skilled' || level === 'expert';
@@ -75,7 +78,7 @@ function campaign(pref: string, index: number, seed: number, level: Level): Row 
         else if (cond < 55) decision = { events: false, program: 'rest' };
         else if (day.daysToNextMatch === 1) decision = cond < 85 ? { events: false, program: 'rest' } : { events: false, program: cycle[turn++ % cycle.length], intensity: 'light' };
         else decision = { events: false, program: cycle[turn++ % cycle.length], intensity: hard ? 'hard' : 'normal' };
-      } else if (day.userMatch?.official) {
+      } else if (day.userMatch?.official && !OFF.has('tactics')) {
         const opp = s.teams[day.userMatch.opponentId];
         const days = s.prep?.[opp.id] ?? 0;
         const sk = level === 'skilled' || level === 'expert';
