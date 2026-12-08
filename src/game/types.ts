@@ -394,6 +394,7 @@ export interface Career {
   calendar: CalendarDay[];
   dayIndex: number;
   prep?: Record<string, number>; // 다음 공식전 상대별 분석 일수 (대회가 바뀌면 비운다)
+  tacticLog?: string[]; // 최근 공식전에서 내 팀이 쓴 전술(공격 중심/수비). 같은 전술을 되풀이하면 상대가 읽는다 (season.ts READ)
   goal?: { tier: number; times?: number }; // 교장이 정한 올해 목표: 세 대회 중 times번(없으면 1) 이상 tier 등급의 성적
   yearTiers?: number[]; // 올해 끝난 대회들에서 우리 학교의 성적 등급 (끝난 순서)
   bestTier?: number; // 올해 끝난 대회 중 우리 학교의 가장 좋은 성적 등급

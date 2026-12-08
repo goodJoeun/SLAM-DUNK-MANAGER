@@ -477,7 +477,20 @@ function prepFor(state: Career, home: string, away: string, official: boolean): 
   const me = state.userTeamId;
   if (!official || (home !== me && away !== me)) return [0, 0];
   const bonus = prepBonus(state, home === me ? away : home);
-  return home === me ? [bonus, 0] : [0, bonus];
+  const read = tacticsRead(state).bonus; // 같은 전술을 되풀이했으면 상대가 대비해 온다
+  return home === me ? [bonus, read] : [read, bonus];
+}
+
+// 읽히는 전술: 내 팀이 공식전마다 같은 공격 중심·수비를 쓰면 상대가 영상으로 대비해 온다.
+// 최근 window번의 공식전 가운데 지금 전술과 같은 경기가 free번을 넘으면, 넘는 한 번마다 상대의 능력치(키 제외)가 그 경기에서 perRepeat씩 오른다.
+// 손을 놓고 한 전술만 쓰는 감독에게는 상대 분석 이틀 반쯤의 불이익이고, 상대에 맞춰 전술을 고르는 감독은 거의 걸리지 않는다.
+// 템포만 바꾸는 것으로는 풀리지 않는다 (공격 중심이나 수비를 바꿔야 다른 전술로 본다). AI 학교는 한 해 내내 같은 전술을 쓰고, 그건 내가 상대 분석으로 파고든다.
+export const READ = { window: 6, free: 2, perRepeat: 0.5, max: 2 };
+type TacticPick = { focus?: string | null; defense?: string | null };
+const tacticKey = (t: TacticPick) => `${t.focus ?? 'balanced'}/${t.defense ?? 'man'}`;
+export function tacticsRead(state: Career, tactics: TacticPick = state.teams[state.userTeamId].tactics) {
+  const repeats = (state.tacticLog ?? []).filter((k) => k === tacticKey(tactics)).length;
+  return { repeats, window: READ.window, bonus: clamp((repeats - READ.free) * READ.perRepeat, 0, READ.max) };
 }
 
 // 분석 일수 × 하루 보너스
@@ -524,6 +537,10 @@ function playMatch(state: Career, ctx: DayContext, home: string, away: string, o
     delete state.teams[state.userTeamId].tactics.denyDefenderId;
   }
   if (official) recordStats(state, g.box);
+  // 내 팀의 공식전이면 이번에 쓴 전술을 적어 둔다 (경기 시작 때의 전술)
+  if (official && (home === state.userTeamId || away === state.userTeamId)) {
+    state.tacticLog = [...(state.tacticLog ?? []), tacticKey(state.teams[state.userTeamId].tactics)].slice(-READ.window);
+  }
   const match: Match = { home, away, homeScore: g.score.home, awayScore: g.score.away, winner: g.winner === 'home' ? home : away, overtime: g.periods > 4 };
 
   // 경기 경험·컨디션·부상 반영 (우리 현 학교만 추적한다)

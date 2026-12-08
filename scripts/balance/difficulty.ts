@@ -11,7 +11,7 @@
 //   OFF=tactics,coach,recruit,train 원인 가르기: 감독이 하는 일 가운데 적은 것을 하지 않는다 (train은 훈련을 AI 코치에게 맡긴다)
 // 경기는 모두 자동 진행이다 (직접 지휘하는 교체·작전 타임·경기 중 전술 변경은 재지 않는다).
 import { readFileSync } from 'node:fs';
-import { coachPoolOf, createCareer, hireCoach, playDay, playablePrefectures, prospectsOf, recruitChance, releaseCoach, seasonGoal, staffOf, today, toggleRecruitTarget } from '../../src/game/career/season.ts';
+import { tacticsRead, coachPoolOf, createCareer, hireCoach, playDay, playablePrefectures, prospectsOf, recruitChance, releaseCoach, seasonGoal, staffOf, today, toggleRecruitTarget } from '../../src/game/career/season.ts';
 import { hireBlock, needFor, slotsFor } from '../../src/game/coach/staff.ts';
 import { adviseTactics } from '../../src/game/coach/advice.ts';
 import { overall } from '../../src/game/match/engine.ts';
@@ -82,7 +82,7 @@ function campaign(pref: string, index: number, seed: number, level: Level): Row 
         const opp = s.teams[day.userMatch.opponentId];
         const days = s.prep?.[opp.id] ?? 0;
         const sk = level === 'skilled' || level === 'expert';
-        const tip = adviseTactics(me(s), opp, sk ? days : 0, seed * 7919 + s.dayIndex * 31 + s.year, sk ? (day.prep?.opponentId === opp.id ? day.prep.bonus : 0) : 0);
+        const tip = adviseTactics(me(s), opp, sk ? days : 0, seed * 7919 + s.dayIndex * 31 + s.year, sk ? (day.prep?.opponentId === opp.id ? day.prep.bonus : 0) : 0, (x) => tacticsRead(s, x).bonus);
         me(s).tactics = { ...me(s).tactics, focus: tip.focus, defense: tip.defense, pace: tip.pace };
       }
     }

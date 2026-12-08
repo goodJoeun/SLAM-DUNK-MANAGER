@@ -3,7 +3,7 @@ import { aceIndex, composites, denyOutlook, energyPerSecond, overall, startEnerg
 import { teamOverall } from '@/game/team/school';
 import type { Composites, Defense, Focus, Player } from '@/game/types';
 import Court from '@/components/court/Court';
-import { today, userMatchDays } from '@/game/career/season';
+import { READ, tacticsRead, today, userMatchDays } from '@/game/career/season';
 import { scoutReport } from '@/game/coach/scouting';
 import { adviceNoise, adviseTactics, mockWins } from '@/game/coach/advice';
 import type { TacticsAdvice } from '@/game/coach/advice';
@@ -104,6 +104,7 @@ export default function TacticsView({ S, act }: ViewProps) {
   const phone = usePhone();
   const [pane, setPane] = useState<keyof typeof PHONE_PANES>('plan');
   const prep = today(S.career)?.prep; // 다음 공식전 상대 분석으로 세운 코치의 계획
+  const read = tacticsRead(S.career); // 같은 전술을 되풀이해 상대에게 읽힌 정도
   const oppTeam = prep && prep.days > 0 ? S.career.teams[prep.opponentId] : undefined;
   const oppTactics = oppTeam ? scoutReport(oppTeam, prep!.days).tactics : '';
   const team = userTeam(S.career);
@@ -122,7 +123,7 @@ export default function TacticsView({ S, act }: ViewProps) {
   const adviceKey = `${S.career.year}-${S.career.dayIndex}-${sparring.id}-${scoutDays}-${starters.map((p) => p.id).join(',')}-${t.keyPlayerId ?? ''}-${t.denyPlayerId ?? ''}-${t.denyDefenderId ?? ''}-${t.focus}-${t.defense}-${t.pace}`;
   const [advice, setAdvice] = useState<{ key: string; tip: TacticsAdvice } | null>(null);
   useEffect(() => {
-    const timer = setTimeout(() => setAdvice({ key: adviceKey, tip: adviseTactics(team, sparring, scoutDays, S.career.seed + S.career.dayIndex * 1000, prep?.bonus ?? 0) }), 30);
+    const timer = setTimeout(() => setAdvice({ key: adviceKey, tip: adviseTactics(team, sparring, scoutDays, S.career.seed + S.career.dayIndex * 1000, prep?.bonus ?? 0, (x) => tacticsRead(S.career, x).bonus) }), 30);
     return () => clearTimeout(timer);
     // adviceKey가 팀·상대·분석 일수를 모두 담고 있다
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -137,7 +138,7 @@ export default function TacticsView({ S, act }: ViewProps) {
   const [mineWins, setMineWins] = useState<{ key: string; wins: number } | null>(null);
   useEffect(() => {
     if (!tip || follows) return;
-    const timer = setTimeout(() => setMineWins({ key: mineKey, wins: mockWins(team, sparring, { focus, defense, pace: Number(pace) }, tip.games, S.career.seed + S.career.dayIndex * 1000, prep?.bonus ?? 0) }), 30);
+    const timer = setTimeout(() => setMineWins({ key: mineKey, wins: mockWins(team, sparring, { focus, defense, pace: Number(pace) }, tip.games, S.career.seed + S.career.dayIndex * 1000, prep?.bonus ?? 0, tacticsRead(S.career, { focus, defense }).bonus) }), 30);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mineKey, !!tip, follows]);
@@ -228,6 +229,14 @@ export default function TacticsView({ S, act }: ViewProps) {
         ) : (
         <div className="stack">
           <Panel title="코치 조언">
+            {read.repeats >= READ.free && (
+              <div className={`notice ${read.bonus > 0 ? 'bad' : ''}`} style={{ marginBottom: 8 }}>
+                <b>{read.bonus > 0 ? '상대가 우리 전술을 읽고 있습니다' : '같은 전술이 이어지고 있습니다'}</b> · 최근 공식전 {READ.window}경기 중 {read.repeats}경기에 지금의 공격 중심·수비를 썼습니다.
+                {read.bonus > 0
+                  ? ` 다음 공식전에서 상대의 능력치가 +${read.bonus.toFixed(1)} 오릅니다. 공격 중심이나 수비를 바꾸면 풀립니다 (템포만 바꿔서는 풀리지 않습니다).`
+                  : ` 한 번 더 쓰면 상대가 대비해 옵니다 (경기마다 상대 능력치 +${READ.perRepeat}, 최대 +${READ.max}).`}
+              </div>
+            )}
             <div className="advice">
               <Icon name="bulb" />
               <div className="stack" style={{ gap: 4 }}>
