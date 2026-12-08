@@ -27,7 +27,7 @@ const gradeIn = (state: Career, spec: PlayerSpec, year = state.year) => spec.yea
 // (한 해 growthPerYear씩 더하고 빼면, 원작 시점 전에는 원작 3학년이 원작 시점에 평균 5쯤 모자랐고,
 //  원작 시점 뒤의 다른 현 대표는 우리 현에서 자란 같은 선수보다 2년 뒤 평균 4쯤 강했다)
 // lowExtra: 종합 능력치가 낮은 선수는 훈련으로 더 빨리 큰다 (school.ts GROWTH.lowOvr). 훈련은 한 해 성장의 일부라 그보다 작은 값이다
-export const ORIGIN_GROWTH = { perYear: 5.25, slowFrom: 75, slowSpan: 30, lowExtra: 0.5 };
+export const ORIGIN_GROWTH = { perYear: 5.25, slowFrom: 75, slowSpan: 30, lowExtra: 0 };
 // 빨리 자라는 선수(people.ts FAST_GROWTH)는 경기·훈련에서처럼 그 수준의 종합 능력치에 맞는 배율만큼 더 큰다.
 // 배율이 자라면서 줄어들므로 한 해를 steps번으로 나눠 더한다 (한 번에 더하면 처음 배율이 한 해 내내 붙어 크게 넘친다)
 const yearGain = (spec: PlayerSpec, year: number, level: number) => {
