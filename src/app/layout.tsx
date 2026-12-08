@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { Barlow_Condensed } from 'next/font/google';
+// 방문 통계 (Vercel Web Analytics). Vercel에 배포된 곳에서만 보내고, 개발 서버에서는 보내지 않는다
+import { Analytics } from '@vercel/analytics/next';
 // 본문 글꼴: Pretendard (한글 UI용 가변 글꼴, 쓰는 글자만 조각으로 내려받는다)
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './globals.css';
@@ -22,7 +24,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     // 브라우저 확장 프로그램(클립보드 등)이 <html>에 속성을 끼워 넣어 생기는 hydration 경고를 무시
     <html lang="ko" className={display.variable} suppressHydrationWarning>
-      <body>{children}</body>
+      <body>
+        {children}
+        <Analytics />
+      </body>
     </html>
   );
 }

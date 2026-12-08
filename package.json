@@ -12,6 +12,7 @@
     "game": "node scripts/sim/simulate.ts game"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "next": "^16.4.6",
     "pretendard": "^1.3.9",
     "react": "^19.3.1",
