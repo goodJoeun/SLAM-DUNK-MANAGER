@@ -1,6 +1,7 @@
 // 여러 화면이 함께 쓰는 작은 부품과 표기 규칙.
 import { useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { ORIGINAL } from '@/game/data/original';
+import crestSvgs from '@/game/data/crest-svgs.json';
 import { playerRating } from '@/game/match/review';
 import type { BoxTeam, Career, Defense, Focus, GrowthEvent, Match, NameStyle, RatingKey, Tactics } from '@/game/types';
 import type { MatchLine } from '@/state/inbox';
@@ -134,9 +135,12 @@ export const clubVars = (name: string) => ({ '--club': clubColor(name) }) as CSS
 // https://www.toei-anim.co.jp/dvd/slamdunk/ (능남·해남)
 const uniformMarks = new Set(['북산고', '산왕공고', '능남고', '해남대부속고']);
 const crestFiles = new Map<string, string>();
+// SVG 문장은 코드에 실린 것을 data 주소로 쓴다 (그림 파일 요청이 나가지 않는다. scripts/assets/crests.ts). 목록에 없으면 파일을 요청한다
+const inlineCrests = crestSvgs as Record<string, string>;
 for (const { name } of [...ORIGINAL.schools, ...ORIGINAL.nationals]) {
   const extension = uniformMarks.has(name.kr) ? 'webp' : 'svg';
-  const file = `/crests/${encodeURIComponent(name.kr)}.${extension}`;
+  const svg = extension === 'svg' ? inlineCrests[name.kr] : undefined;
+  const file = svg ? `data:image/svg+xml,${encodeURIComponent(svg)}` : `/crests/${encodeURIComponent(name.kr)}.${extension}`;
   crestFiles.set(name.kr, file);
   crestFiles.set(name.jp, file);
 }
