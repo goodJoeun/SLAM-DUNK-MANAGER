@@ -216,6 +216,8 @@ export function nationalRivalOveralls(state: Career): number[] {
 // 연말에 달성 여부로 학교 수준(다음 신입생의 질)과 교장의 신임이 달라진다.
 export const TIER_LABEL = ['조별 리그·초반 탈락', '조 2위 또는 8강', '현 예선 최종 단계', '전국 대회 진출', '전국 8강 이상', '전국 우승'];
 export const GOAL_LABEL = ['', '현 예선에서 조 2위 이내 또는 8강', '현 예선 최종 단계(결승 리그·결승) 진출', '전국 대회 진출', '전국 8강 이상', '전국 우승'];
+// 목표를 이룬 약한 학교가 수준을 지키고 더 얻는 것 (endYear). until 이상의 학교는 예전 규칙대로다
+const RISE = { until: 62, bonus: 1 };
 const GOAL_EFFECT: Record<number, { verdict: string; prestige: number; trust: number }> = {
   2: { verdict: '목표를 넘어섰습니다. 학교의 지원이 크게 늘어납니다.', prestige: 3, trust: 15 },
   1: { verdict: '목표를 이뤘습니다. 학교가 농구부를 믿고 지원합니다.', prestige: 2, trust: 8 },
@@ -1034,10 +1036,14 @@ function endYear(state: Career, rng: Rng): YearSummary {
     //  전통 그대로 되돌리면 우승할수록 끝없이 올라 해남이 원작 시점보다 한참 강해진다)
     const mine = id === state.userTeamId;
     const before = team.prestige;
-    const delta = (state.yearPoints[id] ?? 0) / comps + rng.gauss(0, 2) + (mine ? summary.review.prestigeBonus : 0);
-    // 내 학교가 올해 목표를 이뤘으면 수준이 아래로 되돌아가지 않는다: 감독이 쌓은 성과는 학교에 남는다
+    // 내 학교가 올해 목표를 이뤘으면 수준이 아래로 되돌아가지 않고 달성 보너스도 1 더 받는다: 감독이 쌓은 성과는 학교에 남는다.
+    // 다만 이미 강팀 수준(RISE.until)인 학교에는 적용하지 않는다: 명문은 해마다 목표를 이루기 쉬워 수준이 상한까지 올랐고,
+    // 그만큼 강한 신입생이 들어와 해남이 4~5년차에 전력 80을 넘겼다 (훈련·영입을 빼도 같았다. scripts/balance/difficulty.ts OFF)
+    const achieved = mine && (summary.review.grade ?? 0) > 0;
+    const rising = achieved && team.prestige < RISE.until;
+    const delta = (state.yearPoints[id] ?? 0) / comps + rng.gauss(0, 2) + (mine ? summary.review.prestigeBonus - (achieved && !rising ? RISE.bonus : 0) : 0);
     const pull = (50 + ((team.tradition ?? 50) - 50) * SEASON.traditionWeight - team.prestige) * SEASON.prestigeRegression;
-    const kept = mine && (summary.review.grade ?? 0) > 0 ? Math.max(0, pull) : pull;
+    const kept = rising ? Math.max(0, pull) : pull;
     team.prestige = Math.round(clamp(team.prestige + delta + kept, 30, 75));
     if (mine) summary.prestige = [before, team.prestige];
 
