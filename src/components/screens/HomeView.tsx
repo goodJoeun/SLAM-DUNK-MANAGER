@@ -1,4 +1,4 @@
-import { tacticsRead, PREPARATION, SEASON, campaignYears, knownOpponents, seasonGoal, today, userHasBye, userMatchDays, RECRUITING } from '@/game/career/season';
+import { rivalPrep, tacticsRead, PREPARATION, SEASON, campaignYears, knownOpponents, seasonGoal, today, userHasBye, userMatchDays, RECRUITING } from '@/game/career/season';
 import { PROGRAMS, INTENSITY, teamOverall } from '@/game/team/school';
 import type { Career, Team, Today } from '@/game/types';
 import type { Act, PlayingState } from '@/state/useGame';
@@ -107,6 +107,9 @@ function NextMatchPanel({ S, act, d, team }: { S: PlayingState; act: Act; d: Tod
           <p style={{ textAlign: 'center' }}>{d.prep.days
             ? <span className="pill good">상대 분석 {d.prep.days}일 · 능력치 +{d.prep.bonus.toFixed(1)}</span>
             : null}</p>
+        )}
+        {m.official && rivalPrep(S.career, m.opponentId) > 0 && (
+          <p style={{ textAlign: 'center' }}><span className="pill" title="전국 대회에서 만나는 다른 현의 명문은 우리를 분석해 옵니다. 학교 수준이 높을수록 큽니다">전국 강호의 분석 · 상대 능력치 +{rivalPrep(S.career, m.opponentId).toFixed(1)}</span></p>
         )}
         {m.official && tacticsRead(S.career).bonus > 0 && (
           <p style={{ textAlign: 'center' }}><span className="pill bad" title="같은 공격 중심·수비를 되풀이해 상대가 대비해 왔습니다. 전술 화면에서 공격 중심이나 수비를 바꾸면 풀립니다">전술이 읽힘 · 상대 능력치 +{tacticsRead(S.career).bonus.toFixed(1)}</span></p>

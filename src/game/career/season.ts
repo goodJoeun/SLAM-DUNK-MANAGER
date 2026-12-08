@@ -479,8 +479,17 @@ function prepFor(state: Career, home: string, away: string, official: boolean): 
   const me = state.userTeamId;
   if (!official || (home !== me && away !== me)) return [0, 0];
   const bonus = prepBonus(state, home === me ? away : home);
-  const read = tacticsRead(state).bonus; // 같은 전술을 되풀이했으면 상대가 대비해 온다
+  const read = tacticsRead(state).bonus + rivalPrep(state, home === me ? away : home); // 같은 전술을 되풀이했으면 상대가 대비해 오고, 전국 강호는 늘 분석해 온다
   return home === me ? [bonus, read] : [read, bonus];
+}
+
+// 전국 강호의 준비: 전국 대회에서 만나는 다른 현의 명문은 우리를 분석해 온다. 학교 수준이 from을 넘는 만큼 그 경기에서 능력치(키 제외)가 오른다.
+// 내 팀만 상대 분석과 전술 선택으로 이득을 보면 전국 대회가 감독 한 사람의 수 싸움이 된다:
+// 해남을 맡아 숙련으로 운영하면 전력이 산왕보다 7 낮아도 전국 우승이 임기당 2~5번 나왔다 (방치하면 0번, 전원 AI 리그에서는 5년 60번 중 1번)
+export const RIVAL_PREP = { from: 64, perPoint: 0.2 };
+export function rivalPrep(state: Career, opponentId: string) {
+  if (!state.guestIds.includes(opponentId)) return 0;
+  return Math.max(0, (state.teams[opponentId]?.prestige ?? 0) - RIVAL_PREP.from) * RIVAL_PREP.perPoint;
 }
 
 // 읽히는 전술: 내 팀이 공식전마다 같은 공격 중심·수비를 쓰면 상대가 영상으로 대비해 온다.
