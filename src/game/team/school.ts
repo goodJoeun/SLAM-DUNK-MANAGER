@@ -14,8 +14,9 @@ export const SCHOOL = {
   // 처음 만드는 선수단의 학년 간격은 경기·훈련으로 실제로 한 해에 크는 만큼(약 5.7)으로 둔다.
   // 간격을 8로 두었을 때는 처음의 1·2학년이 너무 낮게 만들어져, 다음 해 신입생이 선배보다 강했다 (scripts/sim/five-years.ts).
   // 3학년의 수준(학교 수준 + 3)은 그대로다: freshmanGap = 2 × growthPerYear - 3.
-  freshmanGap: 8.4, // 신입생은 학교 수준보다 이만큼 낮게 들어온다
-  growthPerYear: 5.7, // 처음 만들 때 상급생이 이미 성장해 있는 정도 (연간)
+  // 종합이 낮은 선수가 훈련으로 더 빨리 크게 한 뒤(GROWTH.lowOvr) 생성 선수의 한 해 성장이 약 7.6으로 늘어, 간격을 5.7에서 다시 맞췄다.
+  freshmanGap: 12.2, // 신입생은 학교 수준보다 이만큼 낮게 들어온다
+  growthPerYear: 7.6, // 처음 만들 때 상급생이 이미 성장해 있는 정도 (연간)
 };
 
 // 훈련 메뉴. keys = 오르는 능력치
@@ -42,6 +43,9 @@ export const GROWTH = {
   individualShare: 0.35, // 개인 훈련 지정 시 추가로 받는 비율
   passivePerDay: 0.01, // 훈련과 무관한 자연 성장 (전 능력치)
   heightPerDay: 0.006, // 키는 자연 성장만
+  // 종합 능력치가 낮은 선수는 훈련으로 더 빨리 큰다: 기본기는 금방 는다. from 이상이면 그대로, from - span 이하에서 (1 + extra)배.
+  // 약한 학교는 선수들의 종합이 낮아, 훈련을 잘 꾸리면 임기 안에 강호와의 격차를 좁힐 수 있다 (scripts/balance/difficulty.ts)
+  lowOvr: { from: 64, span: 18, extra: 0.8 },
   // 능력치별 성장 속도. 스피드와 점프는 타고나는 몫이 커서 훈련해도 천천히 오른다.
   // (둘은 공격·수비·리바운드에 두루 쓰여, 다른 능력치만큼 빨리 오르면 체력 훈련만 하는 것이 정답이 된다. scripts/balance/training-effect.ts)
   keyRate: { spd: 0.5, jmp: 0.5 } as Partial<Record<RatingKey, number>>,
@@ -137,6 +141,8 @@ export const starRecruitChance = (points: number) => clamp(STAR_RECRUIT.base + S
 export const RECRUIT_MODEL = {
   mode: 'tiered' as 'prestige' | 'tiered',
   strongAt: 62, weakAt: 48, // 이 학교 수준 이상이면 강팀, 이하면 약팀
+  // 낮은 종합에서 성장이 빨라진 뒤에도(GROWTH.lowOvr) 신입생 수준은 그대로 둔다: 낮추면 리그 수준은 유지되지만 약팀이 따라잡는 효과가 사라진다.
+  // 대신 현 내 3학년 평균이 5년 동안 3~4쯤 더 오른다 (scripts/sim/five-years.ts)
   strong: 57, weakAce: 64, weakRest: 40,
   // 강팀 기준(strongAt)을 넘는 명문은 학교 수준 1마다 신입생이 이만큼 더 높다. 이것이 없으면 해남·산왕 같은 명문도
   // 신입생이 strong에서 멈춰, 처음의 두꺼운 선수층이 몇 해 만에 평범한 강팀 수준으로 내려앉는다 (scripts/sim/five-years.ts).
@@ -301,7 +307,8 @@ export function trainTeam(rng: Rng, team: Team, program: ProgramKey, intensity: 
       continue;
     }
     // 지쳐 있으면 같은 훈련을 해도 덜 는다
-    const effort = talent(p) * trainingFactor(p) * (0.5 + 0.5 * (p.condition / 100)) * I.gain * (camp ? GROWTH.campBonus : 1) * (0.7 + 0.6 * rng.next());
+    const low = 1 + GROWTH.lowOvr.extra * clamp((GROWTH.lowOvr.from - overall(p)) / GROWTH.lowOvr.span, 0, 1);
+    const effort = low * talent(p) * trainingFactor(p) * (0.5 + 0.5 * (p.condition / 100)) * I.gain * (camp ? GROWTH.campBonus : 1) * (0.7 + 0.6 * rng.next());
     for (const k of P.keys) gain(p, k, (GROWTH.sessionPoints / P.keys.length) * effort * drill * coachGain(coach?.gain?.[program], p.ratings[k]), report.growth);
     const own = p.focus ? PROGRAMS[p.focus] : undefined;
     if (own?.keys.length) {

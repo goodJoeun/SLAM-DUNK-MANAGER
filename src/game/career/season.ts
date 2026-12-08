@@ -24,7 +24,7 @@ import {
   trainTeam, applyMatch, overnight, aiTraining,
 } from '../team/school.ts';
 import { bracketOrder, roundRobin, standings, roundName, BYE } from './competition.ts';
-import { DATASETS, SUCCESSION, buildSchool, enrollOriginals } from '../team/dataset.ts';
+import { DATASETS, SUCCESSION, buildSchool, enrollOriginals, seasonPart } from '../team/dataset.ts';
 import { keyMoments, playerRating } from '../match/review.ts';
 import { aiStaffEffects, hireBlock, makeCandidates, staffEffects, starterStaff } from '../coach/staff.ts';
 import { moraleAfterMatch, moraleAfterTraining, moraleOvernight, rollEvent } from '../team/people.ts';
@@ -217,8 +217,8 @@ export function nationalRivalOveralls(state: Career): number[] {
 export const TIER_LABEL = ['조별 리그·초반 탈락', '조 2위 또는 8강', '현 예선 최종 단계', '전국 대회 진출', '전국 8강 이상', '전국 우승'];
 export const GOAL_LABEL = ['', '현 예선에서 조 2위 이내 또는 8강', '현 예선 최종 단계(결승 리그·결승) 진출', '전국 대회 진출', '전국 8강 이상', '전국 우승'];
 const GOAL_EFFECT: Record<number, { verdict: string; prestige: number; trust: number }> = {
-  2: { verdict: '목표를 넘어섰습니다. 학교의 지원이 크게 늘어납니다.', prestige: 2, trust: 15 },
-  1: { verdict: '목표를 이뤘습니다. 학교가 농구부를 믿고 지원합니다.', prestige: 1, trust: 8 },
+  2: { verdict: '목표를 넘어섰습니다. 학교의 지원이 크게 늘어납니다.', prestige: 3, trust: 15 },
+  1: { verdict: '목표를 이뤘습니다. 학교가 농구부를 믿고 지원합니다.', prestige: 2, trust: 8 },
   [-1]: { verdict: '목표에 조금 못 미쳤습니다. 학교의 기대가 식고 있습니다.', prestige: -1, trust: -10 },
   [-2]: { verdict: '목표에 크게 못 미쳤습니다. 농구부 지원이 줄어듭니다.', prestige: -2, trust: -20 },
 };
@@ -690,7 +690,7 @@ function setupNational(state: Career, rng: Rng, reps: string[]) {
   for (let i = 0; i < count; i++) {
     addGuest(invited[i]
       ? buildSchool(rng, state, invited[i].spec)
-      : createSchool(rng, state, `${prefectures[i % prefectures.length]} 대표`, Math.round(clamp(rng.gauss(SEASON.guestPrestige + SUCCESSION.growth * (state.year - 1), 5), 45, 75))));
+      : createSchool(rng, state, `${prefectures[i % prefectures.length]} 대표`, Math.round(clamp(rng.gauss(SEASON.guestPrestige + SUCCESSION.growth * (state.year - 1), 5), 45, 75) + SCHOOL.growthPerYear * seasonPart(state))));
   }
   const guests = shuffle(rng, [...state.guestIds]); // 대진 추첨
   const half = SEASON.nationalSize / 2;
@@ -1018,7 +1018,10 @@ function endYear(state: Career, rng: Rng): YearSummary {
     const mine = id === state.userTeamId;
     const before = team.prestige;
     const delta = (state.yearPoints[id] ?? 0) / comps + rng.gauss(0, 2) + (mine ? summary.review.prestigeBonus : 0);
-    team.prestige = Math.round(clamp(team.prestige + delta + (50 + ((team.tradition ?? 50) - 50) * SEASON.traditionWeight - team.prestige) * SEASON.prestigeRegression, 30, 75));
+    // 내 학교가 올해 목표를 이뤘으면 수준이 아래로 되돌아가지 않는다: 감독이 쌓은 성과는 학교에 남는다
+    const pull = (50 + ((team.tradition ?? 50) - 50) * SEASON.traditionWeight - team.prestige) * SEASON.prestigeRegression;
+    const kept = mine && (summary.review.grade ?? 0) > 0 ? Math.max(0, pull) : pull;
+    team.prestige = Math.round(clamp(team.prestige + delta + kept, 30, 75));
     if (mine) summary.prestige = [before, team.prestige];
 
     if (mine) summary.farewell = farewellOf(state); // 명단에서 빠지기 전에 기록을 남긴다
