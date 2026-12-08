@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { PROGRAMS, SCHOOL, teamOverall } from '@/game/team/school';
 import { RECRUITING, campaignYears, prospectsOf, recruitChance } from '@/game/career/season';
-import { originalsEntering } from '@/game/team/dataset';
+import { originalsEntering, upcomingOriginals } from '@/game/team/dataset';
 import { overall } from '@/game/match/engine';
 import { FAST_GROWTH, TRAITS, growthBoost, moraleLabel, moraleOf, traitOf } from '@/game/team/people';
 import type { Career, Player, RatingKey, TrendPoint } from '@/game/types';
@@ -66,6 +66,8 @@ function RecruitPanel({ c, act }: { c: Career; act: Act }) {
   const leaving = team.players.filter((p) => p.year >= 3);
   const staying = team.players.filter((p) => p.year < 3);
   const originals = originalsEntering(c, team, c.year + 1); // 내년에 입학이 정해진 원작 선수
+  const laterOriginals = upcomingOriginals(c, team).filter((x) => x.year > c.year + 1); // 그 뒤에 입학할 원작 선수
+  const laterYears = [...new Set(laterOriginals.map((x) => x.year))];
   return (
     <>
       <Panel title="신입생 스카우트" flush action={<span className="hint">영입 목표 {targets.length}/{RECRUITING.maxTargets}명</span>}>
@@ -117,7 +119,8 @@ function RecruitPanel({ c, act }: { c: Career; act: Act }) {
       <Panel title="내년 선수단 전망">
         <p className="muted">
           3학년 {leaving.length}명이 졸업하고 신입생 {Math.max(SCHOOL.classSize, originals.length)}명 안팎이 들어옵니다{targets.length > 0 && <> (영입에 성공한 유망주는 이와 별도)</>}.
-          {originals.length > 0 && <> 원작 선수 <b>{originals.map((p) => p.name).join(', ')}</b>의 입학이 정해져 있습니다.</>} 남는 선수의 포지션별 인원:
+          {originals.length > 0 && <> 원작 선수 <b>{originals.map((p) => p.name).join(', ')}</b>의 입학이 정해져 있습니다.</>}
+          {laterYears.map((y) => <span key={y}> {y}년차에는 <b>{laterOriginals.filter((x) => x.year === y).map((x) => x.name).join(', ')}</b>도 입학합니다.</span>)} 남는 선수의 포지션별 인원:
         </p>
         <div className="row" style={{ gap: 16, flexWrap: 'wrap' }}>
           {[1, 2, 3, 4, 5].map((pos) => <span key={pos} className="row" style={{ gap: 6 }}><PosBadge pos={pos} /><b>{staying.filter((p) => p.pos === pos).length}명</b></span>)}

@@ -112,6 +112,17 @@ export function buildSchool(rng: Rng, state: Career, spec: SchoolSpec, { regiona
   return team;
 }
 
+// 아직 입학하지 않은 원작 선수와 입학하는 해(캠페인 몇 년차). 입학 순, 같은 해에는 원작에서 잘하는 선수부터. 이름은 지금 이름 표기를 따른다.
+// 우리 현 학교는 team.incoming에 있고, 대회마다 새로 만드는 다른 현 대표는 학교 명세에서 찾는다 (그 자리는 지금 선배가 채우고 있다)
+export function upcomingOriginals(state: Career, team: Team) {
+  const data = state.dataset ? DATASETS[state.dataset] : null;
+  const spec = state.regionIds.includes(team.id) || !data ? null : [...data.schools, ...data.nationals].find((x) => label(x.name, state.nameStyle) === team.name);
+  const specs = spec ? spec.players.filter((p) => gradeIn(state, p) < 1) : team.incoming ?? [];
+  return specs
+    .map((p) => ({ name: label(p.name, state.nameStyle), pos: p.pos, year: state.year + 1 - gradeIn(state, p), level: p.level }))
+    .sort((a, b) => a.year - b.year || b.level - a.level);
+}
+
 // year년차에 입학하는 원작 선수 (team.incoming에서 아직 꺼내지 않는다). 이름은 지금 이름 표기를 따른다
 export const originalsEntering = (state: Career, team: Team, year: number) =>
   (team.incoming ?? []).filter((spec) => gradeIn(state, spec, year) >= 1).map((spec) => ({ name: label(spec.name, state.nameStyle), pos: spec.pos }));

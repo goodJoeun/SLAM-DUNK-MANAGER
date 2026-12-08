@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SEASON, createCareer, goalFor, goalLabel, nationalRivalOveralls, playablePrefectures, playableSchoolIds, qualifiersFor } from '@/game/career/season';
 import { teamOverall } from '@/game/team/school';
+import { upcomingOriginals } from '@/game/team/dataset';
 import { overall } from '@/game/match/engine';
 import { SLOTS } from '@/state/useGame';
 import type { Act, GameState } from '@/state/useGame';
@@ -79,7 +80,11 @@ export default function StartView({ S, act }: { S: GameState; act: Act }) {
   useEffect(() => {
     tabsRef.current?.querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   }, [p.prefecture]);
-  const canon = chosen ? chosen.players.filter((x) => x.fixed).sort((a, b) => overall(b) - overall(a)).slice(0, 3).map((x) => x.name).join(', ') : '';
+  const canonNow = chosen ? chosen.players.filter((x) => x.fixed).sort((a, b) => overall(b) - overall(a)) : [];
+  const canon = canonNow.slice(0, 3).map((x) => x.name).join(', ');
+  // 원작 팬이 아는 이름: 지금 재학 중인 원작 선수(학년별)와, 앞으로 입학할 원작 선수(입학하는 해별)
+  const canonLater = chosen ? upcomingOriginals(p, chosen) : [];
+  const laterYears = [...new Set(canonLater.map((x) => x.year))];
 
   return (
     <div className="pick">
@@ -153,6 +158,16 @@ export default function StartView({ S, act }: { S: GameState; act: Act }) {
               <ul className="lines pd-lines">
                 <li><span className="muted">에이스</span><span className="pd-ace"><PosBadge pos={ci.ace.pos} /><b>{ci.ace.name}</b><span className="muted">{ci.ace.year}학년</span><Attr v={overall(ci.ace)} /></span></li>
                 <li><span className="muted">올해 목표</span><span>{goalLabel(ci.goal)}</span></li>
+                {[3, 2, 1].map((g) => {
+                  const xs = canonNow.filter((x) => x.year === g);
+                  return xs.length > 0 && <li key={`g${g}`}><span className="muted">원작 선수 · {g}학년</span><span>{xs.map((x) => x.name).join(' · ')}</span></li>;
+                })}
+                {laterYears.map((y) => (
+                  <li key={`y${y}`} title={`${y}년차에 1학년으로 입학합니다`}>
+                    <span className="muted">{y - p.year === 1 ? '내년' : `${y - p.year}년 뒤`} 입학 예정</span>
+                    <span>{canonLater.filter((x) => x.year === y).map((x) => x.name).join(' · ')}</span>
+                  </li>
+                ))}
               </ul>
               <p className="muted pd-why">{ci.why}</p>
               <div className="pd-cta">

@@ -5,6 +5,7 @@ import { overall } from '@/game/match/engine';
 import { teamOverall } from '@/game/team/school';
 import { today } from '@/game/career/season';
 import { scoutReport } from '@/game/coach/scouting';
+import { upcomingOriginals } from '@/game/team/dataset';
 import { standings } from '@/game/career/competition';
 import type { Team } from '@/game/types';
 import { Attr, Crest, Icon, Panel, PosBadge, ResultList, clubVars, linesOf, userTeam } from '@/components/shared/ui';
@@ -69,6 +70,9 @@ export default function SchoolView({ S, act, team }: ViewProps & { team: Team })
   const report = scoutReport(team, days);
   const top = new Set(report.players.map((p) => p.name));
   const roster = [...team.players].sort((a, b) => a.pos - b.pos || b.year - a.year);
+  // 앞으로 입학할 원작 선수 (입학하는 해별)
+  const later = upcomingOriginals(c, team);
+  const laterYears = [...new Set(later.map((x) => x.year))];
   // 크게 보고 있는 선수 (명단에서의 순번)
   const [viewing, setViewing] = useState<number | null>(null);
   const shown = viewing != null ? roster[viewing] : undefined;
@@ -127,7 +131,7 @@ export default function SchoolView({ S, act, team }: ViewProps & { team: Team })
                 {roster.map((p, i) => (
                   <tr key={p.id} className="click" onClick={() => setViewing(i)} title="누르면 사진을 크게 봅니다">
                     <td className="l"><PosBadge pos={p.pos} /></td>
-                    <td className="l name"><span className="name-cell"><Portrait name={p.name} src={S.portraits[p.name] ?? licensedPortrait(p)} size={26} round /><span>{p.name}{top.has(p.name) && <span className="pill club" style={{ marginLeft: 6 }}>주요 선수</span>}</span></span></td>
+                    <td className="l name"><span className="name-cell"><Portrait name={p.name} src={S.portraits[p.name] ?? licensedPortrait(p)} size={26} round /><span>{p.name}{p.fixed && <span className="pill" style={{ marginLeft: 6 }}>원작</span>}{top.has(p.name) && <span className="pill club" style={{ marginLeft: 6 }}>주요 선수</span>}</span></span></td>
                     <td>{p.year}학년</td>
                     <td>{top.has(p.name) ? <Attr v={overall(p)} /> : <span className="faint">?</span>}</td>
                   </tr>
@@ -150,6 +154,20 @@ export default function SchoolView({ S, act, team }: ViewProps & { team: Team })
         </div>
 
         <div className="stack">
+          {laterYears.length > 0 && (
+            <Panel title="입학 예정인 원작 선수">
+              <ul className="lines">
+                {laterYears.map((y) => (
+                  <li key={y}>
+                    <span className="muted">{y}년차 입학{y - c.year === 1 ? ' (내년)' : ''}</span>
+                    <span className="row" style={{ gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      {later.filter((x) => x.year === y).map((x) => <span key={x.name} className="row" style={{ gap: 4 }}><PosBadge pos={x.pos} /><b>{x.name}</b></span>)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
           <Panel title={comp ? `${comp.name} 성적` : '대회 성적'}>
             {comp && (row || played.length > 0) ? (
               <>
