@@ -10,7 +10,8 @@
     "crests": "node scripts/assets/crests.ts",
     "start": "next start -p 5173",
     "sim": "node scripts/sim/simulate.ts",
-    "game": "node scripts/sim/simulate.ts game"
+    "game": "node scripts/sim/simulate.ts game",
+    "font": "node scripts/assets/font.ts"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
@@ -23,6 +24,7 @@
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "subset-font": "^2.10.0",
     "typescript": "^7.0.2"
   }
 }

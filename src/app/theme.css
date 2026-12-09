@@ -763,7 +763,7 @@ html[data-vt] .content { view-transition-name: screen; }
    본문은 Pretendard, 점수·시계·큰 숫자·제목은 전광판 같은 좁은 글꼴(Barlow Condensed).
    좁은 글꼴에는 한글이 없어 숫자와 영문에만 쓰이고, 한글은 뒤에 적은 Pretendard로 나온다. */
 :root {
-  --font-ui: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --font-ui: "Pretendard Game", "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
   --font-num: var(--font-display), var(--font-ui);
 }
 body { font-family: var(--font-ui); font-feature-settings: "ss05"; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
