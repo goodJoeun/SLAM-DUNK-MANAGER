@@ -183,6 +183,7 @@ const ICONS = {
   back: ['m15 6-6 6 6 6'],
   more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
   help: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1 1-1.1 1.8v.5', 'M12 17h.01'],
+  send: ['M21 3 10 14', 'M21 3l-7 18-4-7-7-4z'],
   bulb: ['M9 18h6', 'M10 21h4', 'M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z'],
 } satisfies Record<string, string[]>;
 export type IconName = keyof typeof ICONS;

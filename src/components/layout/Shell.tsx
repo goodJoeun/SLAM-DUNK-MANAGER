@@ -9,6 +9,7 @@ import { Attr, CondBar, Crest, Icon, clubVars, mean, usePhone, userTeam } from '
 import { useDialog } from '@/components/shared/dialog';
 import EventModal, { eventKey, resultKey } from './EventModal';
 import FarewellModal from './FarewellModal';
+import FeedbackModal from './FeedbackModal';
 import Tutorial, { tutorialDone } from './Tutorial';
 import type { IconName, ViewProps } from '@/components/shared/ui';
 
@@ -40,7 +41,7 @@ const MORE_KEYS = MORE.map((x) => x.key);
 
 // 휴대폰의 더보기 창: 아래쪽 탭에 없는 화면으로 간다. 지금 보고 있는 화면을 표시하고, 닫으면 더보기 버튼으로 초점이 돌아간다.
 // 화면 전체를 덮으므로 열려 있는 동안에는 뒤의 '계속' 버튼이 눌리지 않는다
-function MoreSheet({ current, onPick, onClose }: { current: ScreenKey | null; onPick: (key: ScreenKey) => void; onClose: () => void }) {
+function MoreSheet({ current, onPick, onFeedback, onClose }: { current: ScreenKey | null; onPick: (key: ScreenKey) => void; onFeedback: () => void; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   useDialog(box, onClose);
   return (
@@ -62,6 +63,11 @@ function MoreSheet({ current, onPick, onClose }: { current: ScreenKey | null; on
               </button>
             );
           })}
+          <button onClick={onFeedback}>
+            <Icon name="send" />
+            <span><b>의견·버그 보내기</b><small>개선 의견이나 버그를 메일로 알려 주세요</small></span>
+            <Icon name="next" />
+          </button>
         </nav>
       </div>
     </div>
@@ -114,11 +120,14 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
   // 휴대폰의 더보기 창
   const [moreOpen, setMoreOpen] = useState(false);
   const moreShown = moreOpen && !inMatchNow(S);
+  // 의견·버그 보내기 창
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const feedbackShown = feedbackOpen && !inMatchNow(S);
 
   // 스페이스: 평소에는 '계속', 경기 중에는 진행/일시정지. 입력 칸이나 버튼에 초점이 있으면 건드리지 않는다.
   const onSpace = useRef<() => void>(() => {});
   onSpace.current = () => {
-    if (touring || moreShown) return;
+    if (touring || moreShown || feedbackShown) return;
     if (S.match) {
       if (!S.match.game.finished) act(S.match.playing ? 'pause' : 'play');
     } else if (S.farewell) {
@@ -155,6 +164,15 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
   const restAdvice = !d || d.userMatch || decision || !training || ceremony ? null
     : cond < REST_ADVICE.low ? `컨디션 ${cond} · 휴식 권장`
       : d.daysToNextMatch === 1 && cond < REST_ADVICE.beforeMatch ? `내일 경기 · 컨디션 ${cond} · 휴식 권장` : null;
+
+  // 의견·버그 보내기에 덧붙이는 지금 게임 상태 (개인정보는 넣지 않는다)
+  const screenName = inMatch ? '경기' : S.schoolId ? '학교 정보' : NAV.find((n) => n.key === S.screen)?.label ?? S.screen;
+  const feedbackContext: [string, string][] = [
+    ['학교', `${team.name} (${c.prefecture} · 학교 수준 ${team.prestige})`],
+    ['날짜', d ? `${d.year}년차 · ${d.day}일째 · ${d.phase}` : `${c.year}년차 · 캠페인 종료`],
+    ['화면', `${screenName}${S.playerId ? ' · 선수 정보 창' : ''}`],
+    ['세이브 칸', S.slot ? `${S.slot}번` : '없음'],
+  ];
 
   // 하루를 넘기는 버튼들. 넓은 화면에서는 머리띠에, 휴대폰에서는 아래쪽 고정 줄에 놓인다
   const actions = !inMatch && d && (
@@ -228,6 +246,7 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
           </div>
           {/* 게임을 나가는 버튼이라 "계속" 옆이 아니라 메뉴 맨 끝에 둔다 */}
           <button className="nav-item nav-guide" data-tour="guide" onClick={() => setTour(true)}><Icon name="help" />화면 안내 보기</button>
+          <button className="nav-item nav-feedback" aria-haspopup="dialog" title="개선 의견이나 버그를 만든 사람에게 메일로 알립니다" onClick={() => setFeedbackOpen(true)}><Icon name="send" />의견·버그 보내기</button>
           <button className="nav-item nav-reset" data-tour="exit" title="지금 게임은 그대로 저장됩니다. 표지에서 다른 칸의 게임을 이어 하거나 새 게임을 시작할 수 있습니다." onClick={() => act('menu')}><Icon name="back" />표지로 나가기</button>
         </nav>
       )}
@@ -268,8 +287,10 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
           current={S.schoolId ? null : S.screen}
           onClose={() => setMoreOpen(false)}
           onPick={(key) => { setMoreOpen(false); act('screen', key); }}
+          onFeedback={() => { setMoreOpen(false); setFeedbackOpen(true); }}
         />
       )}
+      {feedbackShown && !touring && <FeedbackModal context={feedbackContext} onClose={() => setFeedbackOpen(false)} />}
       {/* 은퇴 창이 먼저다: 닫고 나면 그날 아침의 결정 창이 이어서 뜬다 */}
       {touring
         ? <Tutorial team={team.name} years={campaignYears(S.career)} onClose={() => setTour(false)} />

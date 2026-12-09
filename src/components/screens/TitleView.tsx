@@ -6,12 +6,14 @@ import { SLOTS } from '@/state/useGame';
 import type { Act, GameState } from '@/state/useGame';
 import { Crest, Icon, clubVars, usePhone } from '@/components/shared/ui';
 import { useDialog } from '@/components/shared/dialog';
+import FeedbackModal from '@/components/layout/FeedbackModal';
 
 export default function TitleView({ S, act }: { S: GameState; act: Act }) {
   const phone = usePhone();
   const last = S.lastSlot ? S.slots[S.lastSlot - 1] : null;
   const saved = S.slots.filter(Boolean).length;
   const [open, setOpen] = useState(false);
+  const [feedback, setFeedback] = useState(false); // 의견·버그 보내기 창
   // 켜자마자 엔터로 바로 고를 수 있게 첫 메뉴에 초점을 둔다 (키보드가 없는 휴대폰에서는 두지 않는다)
   const firstRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (!phone) firstRef.current?.focus({ preventScroll: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -84,8 +86,11 @@ export default function TitleView({ S, act }: { S: GameState; act: Act }) {
           )}
         </nav>
 
-        <footer className="cover-foot"><span className="hide-phone">Tab으로 고르고 Enter로 결정 · </span>게임은 이 브라우저에 자동으로 저장됩니다</footer>
+        <footer className="cover-foot">
+          <span className="hide-phone">Tab으로 고르고 Enter로 결정 · </span>게임은 이 브라우저에 자동으로 저장됩니다 · <button type="button" className="cover-link" aria-haspopup="dialog" onClick={() => setFeedback(true)}>의견·버그 보내기</button>
+        </footer>
       </div>
+      {feedback && <FeedbackModal context={[['화면', '표지'], ['저장된 게임', `${saved}개`]]} onClose={() => setFeedback(false)} />}
     </div>
   );
 }
