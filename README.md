@@ -32,3 +32,11 @@ npm run typecheck
   - `check/` — 엔진·데이터·재생이 탈 없이 도는지 확인
   - `balance/` — 전술·집중 마크·신입생 규칙 등 밸런스 측정
   - `assets/` — 초상화 연결 (`npm run portraits`)
+
+## NBA 판 (준비 중)
+
+같은 시스템으로 1984년부터 NBA 구단을 운영하는 판을 `src/game/nba/`에 만들고 있다. 계획과 단계는 [docs/NBA_PLAN.md](docs/NBA_PLAN.md).
+
+```bash
+node scripts/check/nba-draft-check.ts   # 드래프트 순서·지명 규칙 확인
+```
