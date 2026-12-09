@@ -312,8 +312,9 @@ export default function MatchView({ S, act, match: m }: ViewProps & { match: Act
   }
   const courtColors = matchColors([v.teams[0].name, v.teams[1].name], m.side);
   const clock = `${Math.floor(v.clock / 60)}:${String(v.clock % 60).padStart(2, '0')}`;
-  const status = v.finished ? '경기 종료' : m.interlude ?? (m.playing ? periodLabel(v.period) : `${periodLabel(v.period)} · 일시정지`);
   const started = m.feed.length > 0 || m.possessions > 0;
+  // 점수판의 상태: 첫 공격권을 시작하기 전에는 '경기 전'. 일시정지로 적으면 이미 시작한 경기처럼 읽힌다
+  const status = v.finished ? '경기 종료' : !started && !m.playing ? '경기 전' : m.interlude ?? (m.playing ? periodLabel(v.period) : `${periodLabel(v.period)} · 일시정지`);
   // 에이스 후보: 코트 위에서 공격이 가장 잘 풀리는 선수(엔진이 슛을 나눠 주는 기준)를 ★ 추천으로 표시하고 맨 위에 둔다.
   // 진짜 에이스에게 몰아주면 조금 이득이고, 아닌 선수를 고르면 본전이다 (scripts/balance/coach-impact.ts)
   const mineSrc = S.career.teams[mine.id ?? '']?.players ?? [];
@@ -602,7 +603,9 @@ export default function MatchView({ S, act, match: m }: ViewProps & { match: Act
           <>
             {m.playing
               ? <button className="btn primary play-btn" onClick={() => act('pause')}><span className="pause-ico" />일시정지</button>
-              : <button className="btn primary play-btn" onClick={() => act('play')}><Icon name="next" />{started ? '계속 진행' : '경기 시작'}</button>}
+              : <button className="btn primary play-btn" onClick={() => act('play')}><Icon name="next" />{started ? '계속 진행' : '1쿼터 시작'}</button>}
+            {/* 시작 전에는 홈으로 돌아가 준비를 마저 할 수 있다 (휴대폰에서도 더보기를 열지 않고 보이게 재생 버튼 옆에 둔다) */}
+            {!started && !m.playing && <button className="btn leave-btn" onClick={() => act('leaveMatch')} title="날짜와 경기 기록은 그대로입니다. 홈에서 선발·전술·훈련을 마저 확인하고 다시 들어올 수 있습니다"><Icon name="back" />홈으로</button>}
             <Seg options={SPEED_OPTIONS} value={prefs.speed} onChange={(k) => act('speed', k as SpeedKey)} />
             <button className="btn" disabled={!mine.timeoutsLeft} onClick={() => act('timeout')}>작전 타임 ({mine.timeoutsLeft})</button>
             <button className="btn more-btn" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>{moreOpen ? '접기' : '더보기'}</button>
@@ -623,7 +626,6 @@ export default function MatchView({ S, act, match: m }: ViewProps & { match: Act
                 <button className="btn ghost" onClick={() => setConfirmSkip(true)}>끝까지 AI에게 맡기기</button>
               </>
             )}
-            {!started && <button className="btn ghost" onClick={() => act('leaveMatch')} title="경기를 시작하기 전에는 홈으로 돌아가 준비를 마저 할 수 있습니다"><Icon name="back" />홈으로</button>}
             </div>
           </>
         )}
@@ -782,7 +784,7 @@ export default function MatchView({ S, act, match: m }: ViewProps & { match: Act
                         <span className={MADE.test(e.text) ? 'made' : ''}>{e.text}</span>
                       </div>
                     ))
-                    : <p className="empty">{started ? '아직 주요 장면이 없습니다.' : '경기 시작을 누르면 중계가 여기에 나옵니다.'}</p>}
+                    : <p className="empty">{started ? '아직 주요 장면이 없습니다.' : '"1쿼터 시작"을 누르면 중계가 여기에 나옵니다.'}</p>}
                 </div>
               )}
             </Panel>

@@ -1,4 +1,4 @@
-import { rivalPrep, tacticsRead, PREPARATION, SEASON, campaignYears, knownOpponents, seasonGoal, today, userHasBye, userMatchDays, RECRUITING } from '@/game/career/season';
+import { rivalPrep, tacticsRead, PREPARATION, SEASON, campaignYears, finishFlags, knownOpponents, seasonGoal, today, userHasBye, userMatchDays, RECRUITING } from '@/game/career/season';
 import { PROGRAMS, INTENSITY, teamOverall } from '@/game/team/school';
 import type { Career, Team, Today } from '@/game/types';
 import type { Act, PlayingState } from '@/state/useGame';
@@ -91,7 +91,7 @@ function NextMatchPanel({ S, act, d, team }: { S: PlayingState; act: Act; d: Tod
     const mine = teamOverall(team);
     const share = (100 * mine) / (mine + m.opponentOverall);
     return (
-      <Panel title={`오늘의 경기 · ${m.official ? '공식전' : '연습 경기'}`} className="h-today">
+      <Panel title={`오늘의 경기 · ${m.official ? '공식전' : '연습 경기'}`} className="h-today" action={<button className="btn ghost small" onClick={() => act('screen', 'schedule')}>전체 일정</button>}>
         <div className="versus">
           <div className="side"><Crest name={team.name} size={48} /><b>{team.name}</b><span className="muted">팀 전력 <Attr v={mine} /></span></div>
           <div className="vs">VS</div>
@@ -117,10 +117,13 @@ function NextMatchPanel({ S, act, d, team }: { S: PlayingState; act: Act; d: Tod
         <OpponentBrief S={S} d={d} />
         <div className="row" style={{ justifyContent: 'center' }}>
           <button className="btn" onClick={() => act('screen', 'tactics')}><Icon name="tactics" />전술·선발 확인</button>
-          {/* 휴대폰에서는 아래에 고정된 '경기 시작' 버튼이 같은 일을 한다 */}
-          <button className="btn primary d-only" onClick={() => act('command')}>벤치에서 직접 지휘</button>
-          <button className="btn" onClick={() => act('simulate')}>결과만 보기</button>
+          {/* 휴대폰에서는 아래에 고정된 '경기 준비' 버튼이 같은 일을 한다 */}
+          <button className="btn primary d-only" onClick={() => act('command')} title="경기장으로 갑니다. 선발과 전술을 확인한 뒤 1쿼터를 직접 시작합니다. 시작 전에는 홈으로 돌아올 수 있습니다">경기 준비 · 직접 지휘</button>
+          <button className="btn" onClick={() => act('simulate')} title="AI 코치가 교체와 작전 타임까지 맡아 경기를 끝까지 치르고, 바로 결과 화면을 보여 줍니다. 되돌릴 수 없습니다">AI로 경기 진행</button>
         </div>
+        <p className="hint" style={{ textAlign: 'center', margin: 0 }}>
+          <b>경기 준비</b>는 경기장에서 선발·전술을 확인한 뒤 직접 지휘합니다. <b>AI로 경기 진행</b>은 AI 코치가 처음부터 끝까지 맡고 바로 결과를 보여 줍니다.
+        </p>
       </Panel>
     );
   }
@@ -144,7 +147,7 @@ function NextMatchPanel({ S, act, d, team }: { S: PlayingState; act: Act; d: Tod
   const plan = S.program === 'rest' || S.program === 'scout' ? PROGRAMS[S.program].label : `${PROGRAMS[S.program].label} · ${INTENSITY[S.intensity].label}`;
   const prep = d.prep;
   return (
-    <Panel title="오늘" className="h-today">
+    <Panel title="오늘" className="h-today" action={<button className="btn ghost small" onClick={() => act('screen', 'schedule')}>전체 일정</button>}>
       <div className="kv">
         <div><small>오늘의 훈련</small><b style={{ fontSize: 15 }}>{plan}</b></div>
         <div>
@@ -191,7 +194,7 @@ function CompetitionPanel({ c, act }: { c: Career; act: Act }) {
     const i = c.calendar.findIndex((day, idx) => idx >= c.dayIndex && day.start);
     const start = i >= 0 ? c.calendar[i].start : undefined;
     return (
-      <Panel title="대회" className="h-comp">
+      <Panel title="대회" className="h-comp" action={<button className="btn ghost small" onClick={() => act('screen', 'comp')}>대회 보기</button>}>
         <p className="muted">진행 중인 대회가 없습니다.</p>
         {start && <p>다음 대회: <b>{SEASON.competitions[start].name}</b> 현 예선 · {i - c.dayIndex}일 후</p>}
       </Panel>
@@ -202,7 +205,7 @@ function CompetitionPanel({ c, act }: { c: Career; act: Act }) {
   const showGroup = comp.stage === 'group' && group;
   const showLeague = comp.stage === 'finalLeague' && comp.league;
   return (
-    <Panel title={comp.name} className="h-comp" action={<span className="pill club">{STAGE_SHORT[comp.stage]}</span>}>
+    <Panel title={comp.name} className="h-comp" action={<span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}><span className="pill club">{STAGE_SHORT[comp.stage]}</span><button className="btn ghost small" onClick={() => act('screen', 'comp')}>대회 보기</button></span>}>
       {comp.finish[me] && <div className="notice">우리 학교: {comp.finish[me]}</div>}
       {showGroup && <StandingsTable career={c} title={group.name} ids={group.ids} matches={group.matches} onPick={(id) => act('school', id)} />}
       {showLeague && <StandingsTable career={c} title="결승 리그" ids={comp.league!.ids} matches={comp.league!.matches} onPick={(id) => act('school', id)} />}
@@ -216,7 +219,11 @@ function CompetitionPanel({ c, act }: { c: Career; act: Act }) {
 function EndView({ S, act }: ViewProps) {
   const c = S.career;
   const team = userTeam(c);
-  const titles = c.results.filter((r) => r.userFinish.endsWith('우승')).length;
+  // 전국 진출·우승은 대회가 끝날 때 적어 둔 값으로 센다 (성적 문구의 끝 글자로 세면 '현 예선 준우승'이 우승이 된다)
+  const flags = c.results.map(finishFlags);
+  const titles = flags.filter((f) => f.title).length;
+  const nationals = flags.filter((f) => f.national).length;
+  const prefTitles = c.results.filter((r) => r.prefChampion === team.name).length;
   return (
     <div className="page">
       <PageTitle title={`${campaignYears(c)}년의 기록`} sub={`${team.name} · 캠페인 종료`}>
@@ -224,17 +231,20 @@ function EndView({ S, act }: ViewProps) {
       </PageTitle>
       <div className="kv">
         <div><small>전국 우승</small><b>{titles}회</b></div>
-        <div><small>전국 진출</small><b>{c.results.filter((r) => /진출|우승|강|준우승/.test(r.userFinish) && !r.userFinish.includes('현 예선')).length}회</b></div>
+        <div><small>전국 진출</small><b>{nationals}회</b></div>
+        <div><small>현 예선 1위</small><b>{prefTitles}회</b></div>
         <div><small>마지막 팀 전력</small><b><Attr v={teamOverall(team)} /></b></div>
         <div><small>학교 수준</small><b>{team.prestige}</b></div>
       </div>
       <Panel title="대회별 성적" flush>
         <div className="table-wrap"><table className="data">
-          <thead><tr><th className="l">연도</th><th className="l">대회</th><th className="l">우리 학교</th><th className="l">전국 우승</th></tr></thead>
+          <thead><tr><th className="l">연도</th><th className="l">대회</th><th className="l">우리 학교</th><th className="l">현 예선 1위</th><th className="l">전국 우승</th></tr></thead>
           <tbody>
             {c.results.map((r, i) => (
-              <tr key={i} className={r.userFinish.endsWith('우승') ? 'me' : ''}>
-                <td className="l">{r.year}년차</td><td className="l">{r.name}</td><td className="l">{r.userFinish}</td><td className="l">{r.champion}</td>
+              <tr key={i} className={flags[i].title ? 'me' : ''}>
+                <td className="l">{r.year}년차</td><td className="l">{r.name}</td>
+                <td className="l">{r.userFinish}{flags[i].title ? <span className="pill club" style={{ marginLeft: 8 }}>전국 우승</span> : flags[i].national ? <span className="pill" style={{ marginLeft: 8 }}>전국 진출</span> : null}</td>
+                <td className="l">{r.prefChampion}</td><td className="l">{r.champion}</td>
               </tr>
             ))}
           </tbody>

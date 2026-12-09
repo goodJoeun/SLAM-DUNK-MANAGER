@@ -31,7 +31,7 @@ import { moraleAfterMatch, moraleAfterTraining, moraleOvernight, rollEvent } fro
 import type { Rng } from '../rng.ts';
 import type { Game } from '../match/engine.ts';
 import type {
-  BoardRow, BoxTeam, CalendarDay, Career, Competition, CompetitionKey, DatasetKey, DayReport, DayType, Format, Group,
+  BoardRow, BoxTeam, CalendarDay, Career, Competition, CompetitionKey, CompetitionResult, DatasetKey, DayReport, DayType, Format, Group,
   Farewell, FarewellLine, GameLine, IntensityKey, Leader, LeaderKey, Match, NameStyle, Player, PrepInfo, DrawInfo, ProgramKey, Round, SeasonStat, Team, Today, TrainingChoice, UserMatchInfo, Prospect, YearReview, YearSummary,
 } from '../types.ts';
 
@@ -744,7 +744,20 @@ function finishCompetition(state: Career) {
     userFinish: c.finish[state.userTeamId],
     prefChampion: state.teams[c.prefChampion!].name,
     champion: state.teams[c.champion!].name,
+    national: tier >= 3, // 전국 대회에서 지거나 우승한 학교만 3 이상이다 (현 예선에서 끝나면 2 이하)
+    title: c.champion === state.userTeamId,
   });
+}
+
+// 끝난 대회에서 내 팀이 전국 대회에 나갔는지(national), 전국에서 우승했는지(title).
+// 성적 문구의 끝이 '우승'인지로 세면 '현 예선 준우승'까지 전국 우승이 된다. 결과에 적어 둔 값을 쓰고,
+// 그 값이 없는 예전 저장은 문구의 정확한 형식으로 읽는다: 현 예선에서 끝난 성적에는 늘 '현 예선'이 들어가고, 전국 우승은 정확히 '대회 이름 우승'이다
+export function finishFlags(r: CompetitionResult): { national: boolean; title: boolean } {
+  const text = r.userFinish ?? '';
+  return {
+    national: r.national ?? (text !== '' && !text.includes('현 예선')),
+    title: r.title ?? text === `${r.name} 우승`,
+  };
 }
 
 // 오늘 내 팀이 치를 경기. 없으면 null

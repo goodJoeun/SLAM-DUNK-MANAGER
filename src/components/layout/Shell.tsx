@@ -6,6 +6,7 @@ import { PROGRAMS, INTENSITY, teamOverall } from '@/game/team/school';
 import type { Today } from '@/game/types';
 import type { ScreenKey } from '@/state/useGame';
 import { Attr, CondBar, Crest, Icon, clubVars, mean, usePhone, userTeam } from '@/components/shared/ui';
+import { useDialog } from '@/components/shared/dialog';
 import EventModal, { eventKey, resultKey } from './EventModal';
 import FarewellModal from './FarewellModal';
 import Tutorial, { tutorialDone } from './Tutorial';
@@ -24,10 +25,48 @@ const NAV: { key: ScreenKey; label: string; icon: IconName }[] = [
   { key: 'records', label: '기록', icon: 'records' },
 ];
 
-// 휴대폰 화면의 아래쪽 탭: 시즌을 굴리는 데 꼭 필요한 다섯 곳만 둔다.
-// 받은 소식은 머리띠의 아이콘으로 열고, 일정·학교·리더보드·기록은 넓은 화면에서만 메뉴에 나온다
-const TAB_KEYS: ScreenKey[] = ['home', 'squad', 'tactics', 'training', 'comp'];
+// 휴대폰 화면의 아래쪽 탭: 날마다 쓰는 네 곳과 '더보기'.
+// 받은 소식은 머리띠의 아이콘으로 열고, 대회·일정·학교·리더보드·기록은 더보기 창에 모은다
+const TAB_KEYS: ScreenKey[] = ['home', 'squad', 'tactics', 'training'];
 const TABS = NAV.filter((n) => TAB_KEYS.includes(n.key));
+const MORE: { key: ScreenKey; note: string }[] = [
+  { key: 'comp', note: '대진·순위·진출 조건' },
+  { key: 'schedule', note: '다가오는 경기와 올해 달력' },
+  { key: 'schools', note: '다음 상대와 현 내 학교' },
+  { key: 'leaders', note: '선수별 기록 순위' },
+  { key: 'records', note: '우리 선수 기록과 역대 성적' },
+];
+const MORE_KEYS = MORE.map((x) => x.key);
+
+// 휴대폰의 더보기 창: 아래쪽 탭에 없는 화면으로 간다. 지금 보고 있는 화면을 표시하고, 닫으면 더보기 버튼으로 초점이 돌아간다.
+// 화면 전체를 덮으므로 열려 있는 동안에는 뒤의 '계속' 버튼이 눌리지 않는다
+function MoreSheet({ current, onPick, onClose }: { current: ScreenKey | null; onPick: (key: ScreenKey) => void; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useDialog(box, onClose);
+  return (
+    <div className="more-backdrop" onClick={onClose}>
+      <div ref={box} className="more-sheet" role="dialog" aria-modal="true" aria-label="더보기 메뉴" onClick={(e) => e.stopPropagation()}>
+        <div className="more-h">
+          <b>더보기</b>
+          <button className="btn ghost small" onClick={onClose}>닫기</button>
+        </div>
+        <nav className="more-list" aria-label="더보기 메뉴">
+          {MORE.map(({ key, note }) => {
+            const n = NAV.find((x) => x.key === key)!;
+            const on = current === key;
+            return (
+              <button key={key} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined} data-autofocus={on ? '' : undefined} onClick={() => onPick(key)}>
+                <Icon name={n.icon} />
+                <span><b>{n.label}</b><small>{note}</small></span>
+                {on ? <i className="pill club">지금 화면</i> : <Icon name="next" />}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+    </div>
+  );
+}
 
 const REST_ADVICE = { low: 60, beforeMatch: 75 }; // 이 컨디션 아래에서 훈련을 이어 가려 하면 휴식을 권한다
 
@@ -72,11 +111,14 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
   // 화면 안내: 새 게임의 부임 첫날, 안내를 아직 끝까지(또는 건너뛰어) 본 적이 없으면 저절로 띄운다
   const [tour, setTour] = useState(() => S.career.year === 1 && S.career.dayIndex === 0 && !S.match && !tutorialDone());
   const touring = tour && !inMatchNow(S);
+  // 휴대폰의 더보기 창
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreShown = moreOpen && !inMatchNow(S);
 
   // 스페이스: 평소에는 '계속', 경기 중에는 진행/일시정지. 입력 칸이나 버튼에 초점이 있으면 건드리지 않는다.
   const onSpace = useRef<() => void>(() => {});
   onSpace.current = () => {
-    if (touring) return;
+    if (touring || moreShown) return;
     if (S.match) {
       if (!S.match.game.finished) act(S.match.playing ? 'pause' : 'play');
     } else if (S.farewell) {
@@ -88,7 +130,7 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-      if ((e.target as HTMLElement | null)?.closest?.('input, select, textarea, button, a, [role="dialog"]')) return;
+      if ((e.target as HTMLElement | null)?.closest?.('input, select, textarea, button, a, summary, [role="dialog"], [role="alertdialog"]')) return;
       e.preventDefault();
       onSpace.current();
     };
@@ -129,9 +171,9 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
         className={`btn continue ${decision || restAdvice ? 'alert' : ''}`}
         data-tour="continue"
         onClick={() => (decision ? setClosed(null) : act('proceed'))}
-        title={decision ? '"오늘의 결정"을 먼저 골라야 하루가 넘어갑니다. 누르면 결정 창을 다시 엽니다' : restAdvice ? '컨디션이 낮으면 훈련 효율이 떨어지고 다치기 쉬우며, 경기력도 떨어집니다. 훈련 화면에서 휴식을 고를 수 있습니다. (단축키: 스페이스)' : '단축키: 스페이스'}
+        title={decision ? '"오늘의 결정"을 먼저 골라야 하루가 넘어갑니다. 누르면 결정 창을 다시 엽니다' : d.userMatch ? '경기장으로 갑니다. 선발·전술을 확인한 뒤 1쿼터를 직접 시작합니다. 시작 전에는 홈으로 돌아올 수 있습니다. (단축키: 스페이스)' : restAdvice ? '컨디션이 낮으면 훈련 효율이 떨어지고 다치기 쉬우며, 경기력도 떨어집니다. 훈련 화면에서 휴식을 고를 수 있습니다. (단축키: 스페이스)' : '단축키: 스페이스'}
       >
-        <span className="c-main">{d.userMatch ? '경기 시작' : decision ? '결정 필요' : ceremony ? '졸업식' : '계속'}<Icon name="next" /></span>
+        <span className="c-main">{d.userMatch ? '경기 준비' : decision ? '결정 필요' : ceremony ? '졸업식' : '계속'}<Icon name="next" /></span>
         <small>{d.userMatch ? d.userMatch.label : decision ? '오늘의 결정을 먼저 고르세요' : ceremony ? '3학년을 떠나보냅니다' : restAdvice ?? `훈련: ${plan}`}</small>
       </button>
     </>
@@ -149,7 +191,7 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
           <span>{d ? d.phase : `${c.year}년차`}</span>
         </div>
         <div className="spacer" />
-        {inMatch && <span className="pill live">{S.match?.game.finished ? '경기 종료' : '경기 중'}</span>}
+        {inMatch && <span className="pill live">{S.match?.game.finished ? '경기 종료' : S.match && (S.match.possessions > 0 || S.match.feed.length > 0) ? '경기 중' : '경기 전'}</span>}
         {!inMatch && d && <NextChip d={d} />}
         <div className="hdr-act">{actions}</div>
         {/* 휴대폰: 받은 소식은 탭 대신 머리띠의 아이콘으로 */}
@@ -199,6 +241,9 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
                 <Icon name={n.icon} /><span>{n.label}</span>
               </button>
             ))}
+            <button data-tour="more" className={MORE_KEYS.includes(S.screen) && !S.schoolId ? 'on' : ''} aria-haspopup="dialog" aria-expanded={moreShown} onClick={() => setMoreOpen(true)}>
+              <Icon name="more" /><span>더보기</span>
+            </button>
           </nav>
         </div>
       )}
@@ -217,6 +262,13 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
         )}
         {children}
       </div>
+      {moreShown && !touring && (
+        <MoreSheet
+          current={S.schoolId ? null : S.screen}
+          onClose={() => setMoreOpen(false)}
+          onPick={(key) => { setMoreOpen(false); act('screen', key); }}
+        />
+      )}
       {/* 은퇴 창이 먼저다: 닫고 나면 그날 아침의 결정 창이 이어서 뜬다 */}
       {touring
         ? <Tutorial team={team.name} years={campaignYears(S.career)} onClose={() => setTour(false)} />

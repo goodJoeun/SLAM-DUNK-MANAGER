@@ -399,6 +399,7 @@ function resumeAfterScouting(S: GameState) {
 }
 
 function startCommand(S: GameState) {
+  if (S.match) return; // 이미 경기장에 있다: 버튼을 연달아 눌러도 경기를 새로 만들지 않는다 (결과가 다시 뽑히지 않게)
   const career = careerOf(S);
   const counter = career.counter;
   const match = prepareUserMatch(career);
@@ -550,10 +551,11 @@ const actions = {
     resumeAfterScouting(S);
     save(S);
   },
-  // 결과만 보기: AI 코치에게 처음부터 끝까지 맡겨 바로 끝낸 뒤, 직접 지휘한 경기와 같은 결과 화면을 보여 준다
+  // AI로 경기 진행: AI 코치에게 처음부터 끝까지 맡겨 바로 끝낸 뒤, 직접 지휘한 경기와 같은 결과 화면을 보여 준다
   simulate({ S }: Ctx) {
+    if (S.match) return; // 이미 치르고 있거나 끝난 경기가 있으면 다시 돌리지 않는다
     startCommand(S);
-    const m = S.match;
+    const m = S.match as ActiveMatch | null; // startCommand가 채운다
     if (!m) { openMatchReport(S, advance(S).fresh); resumeAfterScouting(S); save(S); return; } // 치를 경기가 없으면 하루만 넘긴다
     m.game.setAuto(m.side, true);
     while (!m.game.finished) advanceMatch(m, S.prefs, false);

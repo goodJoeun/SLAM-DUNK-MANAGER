@@ -313,6 +313,9 @@ export interface CompetitionResult {
   userFinish: string;
   prefChampion: string;
   champion: string;
+  // 내 팀이 전국 대회에 나갔는지, 전국에서 우승했는지. 예전 저장에는 없다 (season.ts finishFlags가 성적 문구로 읽는다)
+  national?: boolean;
+  title?: boolean;
 }
 
 export interface CalendarDay {

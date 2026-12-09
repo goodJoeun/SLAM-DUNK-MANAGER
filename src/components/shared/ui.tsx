@@ -1,5 +1,6 @@
 // 여러 화면이 함께 쓰는 작은 부품과 표기 규칙.
-import { useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useDialog } from './dialog';
 import { ORIGINAL } from '@/game/data/original';
 import crestSvgs from '@/game/data/crest-svgs.json';
 import { playerRating } from '@/game/match/review';
@@ -277,18 +278,42 @@ export function Select({ options, value, onChange, style, disabled, children }: 
   );
 }
 
-// titles: 선택지별 설명 (마우스를 올리면 보인다)
-export function Seg({ options, value, onChange, titles }: {
+// titles: 선택지별 설명 (마우스를 올리면 보인다). label: 이 묶음이 무엇을 고르는지 (화면 낭독기가 읽는 이름)
+export function Seg({ options, value, onChange, titles, label }: {
   options: Options;
   value: string | number | null | undefined;
   onChange: (value: string) => void;
   titles?: Record<string, string>;
+  label?: string;
 }) {
   return (
-    <div className="seg" role="group">
+    <div className="seg" role="group" aria-label={label}>
       {entries(options).map(([k, label]) => (
         <button key={k} className={String(value) === k ? 'on' : ''} title={titles?.[k]} aria-pressed={String(value) === k} onClick={() => onChange(k)}>{label}</button>
       ))}
+    </div>
+  );
+}
+
+// 정렬할 수 있는 표 머리글: 머리글 안의 버튼이 초점을 받고(Tab), 지금 정렬된 칸과 방향을 화살표와 aria-sort로 알린다
+export type SortDir = 'asc' | 'desc' | null;
+export function SortTh({ label, title, className = '', dir, onSort }: { label: string; title?: string; className?: string; dir: SortDir; onSort: () => void }) {
+  return (
+    <th title={title} aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none'} className={`sortable ${dir ? 'sorted' : ''} ${className}`}>
+      <button type="button" className="th-sort" onClick={onSort}>{label}<i className={`sort-ico ${dir ?? ''}`} aria-hidden="true" /></button>
+    </th>
+  );
+}
+
+// 창의 상자: 열리면 초점을 안으로 옮기고 가두며, Esc로 닫고, 닫히면 창을 연 곳으로 초점을 돌려준다 (dialog.ts)
+export function ModalBox({ className, labelledBy, label, role = 'dialog', style, onClose, children }: {
+  className: string; labelledBy?: string; label?: string; role?: 'dialog' | 'alertdialog'; style?: CSSProperties; onClose: () => void; children: ReactNode;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  useDialog(box, onClose);
+  return (
+    <div ref={box} className={className} role={role} aria-modal="true" aria-labelledby={labelledBy} aria-label={label} tabIndex={-1} style={style} onClick={(e) => e.stopPropagation()}>
+      {children}
     </div>
   );
 }
@@ -302,11 +327,12 @@ export function TacticSelects({ tactics, onChange }: {
     // 경기 중에 한 번 눌러 바꾸도록 선택 상자 대신 묶음 버튼으로 둔다
     // 고른 전술이 무엇을 하는지: 넓은 화면에서는 버튼에 마우스를 올리면, 휴대폰에서는 줄 아래 글로 보여 준다 (tac-brief)
     <div className="tac-rows">
-      <div className="tac-row"><span className="hint">공격</span><Seg options={FOCUS} titles={FOCUS_BRIEF} value={tactics.focus} onChange={(v) => onChange('focus', v)} /></div>
+      <div className="tac-row"><span className="hint">공격</span><Seg label="공격 중심" options={FOCUS} titles={FOCUS_BRIEF} value={tactics.focus} onChange={(v) => onChange('focus', v)} /></div>
       <p className="tac-brief">{FOCUS_BRIEF[tactics.focus ?? 'balanced']}</p>
-      <div className="tac-row"><span className="hint">수비</span><Seg options={DEFENSE} titles={DEFENSE_BRIEF} value={tactics.defense} onChange={(v) => onChange('defense', v)} /></div>
+      <div className="tac-row"><span className="hint">수비</span><Seg label="수비 방식" options={DEFENSE} titles={DEFENSE_BRIEF} value={tactics.defense} onChange={(v) => onChange('defense', v)} /></div>
       <p className="tac-brief">{DEFENSE_BRIEF[tactics.defense ?? 'man']}</p>
-      <div className="tac-row"><span className="hint">템포</span><Seg options={PACE} titles={PACE_BRIEF} value={Math.round(tactics.pace ?? 0)} onChange={(v) => onChange('pace', v)} /></div>
+      {/* 경기 화면에는 '재생 속도'(화면이 흘러가는 빠르기)도 있다. 이쪽은 팀이 공격하는 빠르기라 '공격 템포'로 적는다 */}
+      <div className="tac-row"><span className="hint tac-pace">공격 템포</span><Seg label="공격 템포" options={PACE} titles={PACE_BRIEF} value={Math.round(tactics.pace ?? 0)} onChange={(v) => onChange('pace', v)} /></div>
       <p className="tac-brief">{PACE_BRIEF[String(Math.round(tactics.pace ?? 0))]}</p>
     </div>
   );
