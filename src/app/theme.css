@@ -1090,6 +1090,7 @@ button.notice-btn:hover { background: color-mix(in srgb, var(--club) 22%, transp
 .fb-to b { user-select: all; overflow-wrap: anywhere; }
 .feedback-modal .warn-text { color: var(--warn); }
 .fb-status:empty { display: none; }
+.feedback-modal a.btn { justify-content: center; text-decoration: none; } /* '메일 앱으로 보내기'는 mailto: 링크라 밑줄을 지운다 */
 .feedback-modal .row { flex-wrap: wrap; }
 .nav-feedback { font-size: 12px; font-weight: 500; }
 .cover-link { padding: 0; border: 0; background: none; color: rgb(255 255 255 / 0.8); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
