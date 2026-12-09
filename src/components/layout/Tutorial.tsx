@@ -13,8 +13,9 @@ type Step = {
   optional?: boolean; // 대상이 이 화면 크기에 없으면 건너뛴다 (휴대폰에는 없는 메뉴 등)
 };
 
-const STEPS = (team: string, years: number): Step[] => [
-  { title: `${team} 감독 부임을 환영합니다`, body: `${years}년 동안 팀을 맡아 전국 제패에 도전합니다. 화면의 주요 버튼을 하나씩 짚어 드릴게요. 언제든 "건너뛰기"로 닫을 수 있습니다.` },
+// origin: 원작 시점이 몇 년차인가 (1이면 원작 시점에 부임한 예전 저장)
+const STEPS = (team: string, years: number, origin: number): Step[] => [
+  { title: `${team} 감독 부임을 환영합니다`, body: `${years}년 동안 팀을 맡아 전국 제패에 도전합니다. ${origin > 1 ? `지금은 원작 ${origin - 1}년 전, 원작의 3학년들이 1학년인 해입니다. ${origin}년차가 원작의 해이고, 원작의 1학년들이 졸업하는 ${years}년차에 임기가 끝납니다. ` : ''}화면의 주요 버튼을 하나씩 짚어 드릴게요. 언제든 "건너뛰기"로 닫을 수 있습니다.` },
   { target: '[data-tour="date"]', title: '오늘 날짜', body: '몇 년차 며칠째인지, 지금이 어떤 시기(훈련 기간·대회 기간)인지 보여 줍니다.' },
   { target: '[data-tour="next"]', title: '다음 경기', body: '다음 경기까지 며칠 남았는지 알려 줍니다. 경기 날에는 상대 학교 이름이 나옵니다.', optional: true },
   { target: '[data-tour="continue"]', title: '계속 — 하루 보내기', body: '정해 둔 훈련을 하고 다음 날로 넘어갑니다. 경기 날이면 "경기 준비"로, 결정할 일이 있으면 "결정 필요"로 바뀝니다. 단축키는 스페이스입니다.' },
@@ -43,11 +44,11 @@ function findVisible(selector: string): HTMLElement | null {
 
 type Box = { top: number; left: number; width: number; height: number };
 
-export default function Tutorial({ team, years, onClose }: { team: string; years: number; onClose: () => void }) {
+export default function Tutorial({ team, years, origin, onClose }: { team: string; years: number; origin: number; onClose: () => void }) {
   // 화면에 대상이 없는 단계는 미리 빼 둔다 (휴대폰에는 '다음 경기' 표시나 '표지로 나가기'가 없다)
   // 처음 그릴 때는 머리띠·메뉴가 아직 화면에 없으므로, 그려진 뒤(layout effect)에 고른다
-  const [steps, setSteps] = useState(() => STEPS(team, years));
-  useLayoutEffect(() => { setSteps(STEPS(team, years).filter((s) => !s.optional || !s.target || findVisible(s.target))); }, [team, years]);
+  const [steps, setSteps] = useState(() => STEPS(team, years, origin));
+  useLayoutEffect(() => { setSteps(STEPS(team, years, origin).filter((s) => !s.optional || !s.target || findVisible(s.target))); }, [team, years, origin]);
   const [i, setI] = useState(0);
   const [hole, setHole] = useState<Box | null>(null);
   const [card, setCard] = useState<{ top: number; left: number } | null>(null);

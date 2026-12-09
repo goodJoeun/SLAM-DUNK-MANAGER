@@ -293,7 +293,7 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
       {feedbackShown && !touring && <FeedbackModal context={feedbackContext} onClose={() => setFeedbackOpen(false)} />}
       {/* 은퇴 창이 먼저다: 닫고 나면 그날 아침의 결정 창이 이어서 뜬다 */}
       {touring
-        ? <Tutorial team={team.name} years={campaignYears(S.career)} onClose={() => setTour(false)} />
+        ? <Tutorial team={team.name} years={campaignYears(S.career)} origin={S.career.originYear ?? 1} onClose={() => setTour(false)} />
         : farewell
           ? <FarewellModal f={farewell} onClose={() => act('dismissFarewell')} />
           : popup && <EventModal S={S} act={act} onClose={() => setClosed(popupKey)} />}

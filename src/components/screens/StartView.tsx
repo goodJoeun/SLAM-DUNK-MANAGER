@@ -96,6 +96,16 @@ export default function StartView({ S, act }: { S: GameState; act: Act }) {
         </div>
       </header>
 
+      {/* 임기 안내: 학교를 고르기 전에, 언제 부임해 언제까지 맡는지 먼저 알린다 */}
+      <section className="pick-term" aria-label="임기 안내">
+        <b>{SEASON.campaignYears}년 임기</b>
+        <ol>
+          <li><em>1년차</em>원작 {SEASON.originYear - 1}년 전 부임 · 원작의 3학년이 1학년</li>
+          <li><em>{SEASON.originYear}년차</em>원작의 해</li>
+          <li><em>{SEASON.campaignYears}년차</em>원작의 1학년이 졸업 · 임기 끝</li>
+        </ol>
+      </section>
+
       <nav ref={tabsRef} className="pick-tabs" role="tablist" aria-label="현 선택">
         {PREFECTURES.map((name) => (
           <button
@@ -183,7 +193,7 @@ export default function StartView({ S, act }: { S: GameState; act: Act }) {
             <div className="pd-empty">
               <Icon name="squad" />
               <b>학교를 골라 주세요</b>
-              <p className="muted">로고를 누르면 전력, 난이도, 올해 목표를 여기에서 보여 줍니다. 원작보다 2년 앞서 원작의 3학년들이 1학년인 해에 부임해, 원작의 1학년들이 졸업할 때까지 {SEASON.campaignYears}년 동안 매일 훈련을 정하고 경기를 직접 지휘해 인터하이·국민체육대회·윈터컵 우승에 도전합니다.</p>
+              <p className="muted">로고를 누르면 전력, 난이도, 올해 목표를 여기에서 보여 줍니다. {SEASON.campaignYears}년 동안 매일 훈련을 정하고 경기를 직접 지휘해 인터하이·국민체육대회·윈터컵 우승에 도전합니다.</p>
             </div>
           )}
         </section>

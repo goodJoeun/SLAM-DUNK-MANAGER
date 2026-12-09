@@ -312,6 +312,12 @@ input[type='checkbox'] { accent-color: var(--club); }
 .pick-brand h1 { font-size: 26px; font-weight: 900; letter-spacing: 0.04em; }
 .pick-brand h1 em { font-style: inherit; color: var(--hot); }
 .pick-brand span { font-size: 11.5px; font-weight: 700; letter-spacing: 0.2em; color: var(--muted); }
+.pick-term { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; padding: 10px 16px; border-bottom: 1px solid var(--line-soft); background: color-mix(in srgb, var(--hot) 10%, transparent); font-size: 13px; }
+.pick-term > b { padding: 3px 10px; border-radius: 999px; background: var(--hot); color: #fff; font-weight: 900; white-space: nowrap; }
+.pick-term ol { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 0; margin: 0; padding: 0; list-style: none; }
+.pick-term li { display: flex; align-items: baseline; gap: 6px; color: var(--text); }
+.pick-term li + li::before { content: '→'; margin: 0 10px; color: var(--muted); }
+.pick-term em { font-style: normal; font-weight: 800; color: var(--hot); white-space: nowrap; }
 .pick-tabs { display: flex; gap: 4px; padding: 10px 16px; border-bottom: 1px solid var(--line-soft); overflow-x: auto; scrollbar-width: none; }
 .pick-tabs::-webkit-scrollbar { display: none; }
 .pick-tabs > :first-child { margin-left: auto; }
@@ -379,6 +385,9 @@ input[type='checkbox'] { accent-color: var(--club); }
   .pick-back { position: static; transform: none; justify-self: start; }
   .pick-brand h1 { font-size: 22px; }
   .pick-brand span { letter-spacing: 0.08em; }
+  .pick-term { padding: 8px 12px; font-size: 12.5px; }
+  .pick-term ol { flex-direction: column; align-items: flex-start; }
+  .pick-term li + li::before { content: none; }
   .pick-tabs { padding: 8px 12px; }
   .pick-tabs button { min-height: 40px; }
   .pick-main { grid-template-columns: minmax(0, 1fr); align-content: start; }
