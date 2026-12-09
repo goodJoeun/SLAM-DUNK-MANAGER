@@ -11,7 +11,8 @@ import type { Team } from '@/game/types';
 import { Attr, Crest, Icon, Panel, PosBadge, ResultList, clubVars, linesOf, userTeam } from '@/components/shared/ui';
 import type { ViewProps } from '@/components/shared/ui';
 import Portrait, { licensedPortrait } from '@/components/shared/Portrait';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useDialog } from '@/components/shared/dialog';
 import { TRAITS, traitOf } from '@/game/team/people';
 import { POS_NAME } from '@/components/shared/ui';
 import type { Player } from '@/game/types';
@@ -23,17 +24,18 @@ function PlayerPhoto({ player: p, team, src, known, index, total, onMove, onClos
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowLeft') onMove(-1);
+      if (e.key === 'ArrowLeft') onMove(-1);
       else if (e.key === 'ArrowRight') onMove(1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, onMove]);
+  }, [onMove]);
+  const box = useRef<HTMLDivElement>(null);
+  useDialog(box, onClose);
   const trait = TRAITS[traitOf(p)];
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal photo-card" role="dialog" aria-modal="true" aria-labelledby="photo-name" style={clubVars(team.name)} onClick={(e) => e.stopPropagation()}>
+      <div ref={box} className="modal photo-card" role="dialog" aria-modal="true" aria-labelledby="photo-name" tabIndex={-1} style={clubVars(team.name)} onClick={(e) => e.stopPropagation()}>
         <div className="photo-frame"><Portrait key={p.id} name={p.name} src={src} size={320} /></div>
         <div className="photo-info">
           <span className="eyebrow">{team.name} · {index + 1} / {total}</span>
@@ -131,7 +133,7 @@ export default function SchoolView({ S, act, team }: ViewProps & { team: Team })
                 {roster.map((p, i) => (
                   <tr key={p.id} className="click" onClick={() => setViewing(i)} title="누르면 사진을 크게 봅니다">
                     <td className="l"><PosBadge pos={p.pos} /></td>
-                    <td className="l name"><span className="name-cell"><Portrait name={p.name} src={S.portraits[p.name] ?? licensedPortrait(p)} size={26} round /><span>{p.name}{p.fixed && <span className="pill" style={{ marginLeft: 6 }}>원작</span>}{top.has(p.name) && <span className="pill club" style={{ marginLeft: 6 }}>주요 선수</span>}</span></span></td>
+                    <td className="l name"><span className="name-cell"><Portrait name={p.name} src={S.portraits[p.name] ?? licensedPortrait(p)} size={26} round /><span><button type="button" className="name-link" aria-label={`${p.name} 사진 크게 보기`}>{p.name}</button>{p.fixed && <span className="pill" style={{ marginLeft: 6 }}>원작</span>}{top.has(p.name) && <span className="pill club" style={{ marginLeft: 6 }}>주요 선수</span>}</span></span></td>
                     <td>{p.year}학년</td>
                     <td>{top.has(p.name) ? <Attr v={overall(p)} /> : <span className="faint">?</span>}</td>
                   </tr>

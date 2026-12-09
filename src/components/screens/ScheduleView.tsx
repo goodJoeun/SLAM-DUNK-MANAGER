@@ -1,8 +1,9 @@
 // 일정: 올해 달력 전체를 시기별로 보여 준다. 지난 경기는 결과를, 남은 연습 경기는 상대를 함께 적는다.
+import { useState } from 'react';
 import { today, userMatchDays } from '@/game/career/season';
 import { teamOverall } from '@/game/team/school';
 import type { CalendarDay } from '@/game/types';
-import { Attr, CalendarStrip, PageTitle, Panel, SchoolName } from '@/components/shared/ui';
+import { Attr, CalendarStrip, PageTitle, Panel, SchoolName, Seg, usePhone } from '@/components/shared/ui';
 import type { ViewProps } from '@/components/shared/ui';
 
 export default function ScheduleView({ S, act }: ViewProps) {
@@ -12,6 +13,12 @@ export default function ScheduleView({ S, act }: ViewProps) {
   // 올해 치른 우리 경기의 결과 소식 (날짜 -> 소식)
   const results = new Map(S.inbox.filter((m) => m.kind === 'match' && m.year === c.year).map((m) => [m.day, m]));
   const pick = (id: string) => act('school', id);
+  // 휴대폰에서는 긴 달력을 다 내려 보지 않게, 먼저 앞으로 남은 경기만 보여 준다
+  const phone = usePhone();
+  const [mode, setMode] = useState<'upcoming' | 'all'>(phone ? 'upcoming' : 'all');
+  // 다가오는 경기: 오늘부터의 연습 경기, 우리가 뛰는 공식전, 졸업식
+  const upcoming = ({ i, day }: { i: number; day: CalendarDay }) =>
+    i >= c.dayIndex && (day.type === 'practice' || day.type === 'graduation' || (day.type === 'official' && ours.has(i)));
 
   // 이어지는 같은 시기끼리 묶는다
   const groups: { phase: string; days: { i: number; day: CalendarDay }[] }[] = [];
@@ -60,7 +67,9 @@ export default function ScheduleView({ S, act }: ViewProps) {
 
   return (
     <div className="page">
-      <PageTitle title="일정" sub={`${c.year}년차 · 전체 ${c.calendar.length}일 · 학교 이름을 누르면 학교 정보, 지난 경기를 누르면 경기 소식`} />
+      <PageTitle title="일정" sub={`${c.year}년차 · 전체 ${c.calendar.length}일 · 학교 이름을 누르면 학교 정보, 지난 경기를 누르면 경기 소식`}>
+        <Seg label="일정 보기" options={{ upcoming: '다가오는 경기', all: '전체 일정' }} value={mode} onChange={(v) => setMode(v as 'upcoming' | 'all')} />
+      </PageTitle>
       <Panel title={`${c.year}년차 달력`}>
         <div className="kv">
           <div><small>오늘</small><b>{c.finished ? '종료' : `${c.dayIndex + 1}일째`}</b><span className="muted">{d?.phase ?? '캠페인 종료'}</span></div>
@@ -71,13 +80,16 @@ export default function ScheduleView({ S, act }: ViewProps) {
         <CalendarStrip career={c} />
       </Panel>
       <div className="sched">
+        {mode === 'upcoming' && !groups.some((g) => g.days.some(upcoming)) && <Panel title="다가오는 경기"><p className="muted">올해 남은 경기가 없습니다.</p></Panel>}
         {groups.map((g) => {
           const from = g.days[0].i;
           const to = g.days[g.days.length - 1].i;
+          const days = mode === 'upcoming' ? g.days.filter(upcoming) : g.days;
+          if (!days.length) return null;
           const state = to < c.dayIndex ? '지남' : from > c.dayIndex ? `${from - c.dayIndex}일 후 시작` : '진행 중';
           return (
             <Panel key={from} title={g.phase} flush action={<span className="hint">{from + 1}~{to + 1}일 · {state}</span>} className={to < c.dayIndex ? 'sched-past' : ''}>
-              <ul className="sched-list">{g.days.map(row)}</ul>
+              <ul className="sched-list">{days.map(row)}</ul>
             </Panel>
           );
         })}

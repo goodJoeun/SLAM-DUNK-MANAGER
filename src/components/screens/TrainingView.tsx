@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { isRetired, today } from '@/game/career/season';
-import { PROGRAMS, INTENSITY, RATING_LABEL, drillBonus } from '@/game/team/school';
+import { isRetired, prepProgress, today } from '@/game/career/season';
+import { PROGRAMS, INTENSITY, RATING_LABEL, drillBonus, trainingOutlook } from '@/game/team/school';
 import { coachPoolOf, staffOf } from '@/game/career/season';
 import { COACH_ROLES, STAFF, coachEffect, hireBlock, needFor, slotsFor, staffEffects } from '@/game/coach/staff';
 import type { Career, Coach } from '@/game/types';
@@ -68,7 +68,7 @@ function ScoutPanel({ prep, selected, compact, onPick }: { prep: PrepInfo; selec
       {!compact && (
       <div className="kv">
         <div><small>상대</small><b style={{ fontSize: 15 }}>{prep.opponent}</b><span className="muted">{prep.label}</span></div>
-        <div><small>분석한 날</small><b>{prep.days} / {reach}일</b><span className="muted">하루에 능력치 +{PREPARATION.perDay}</span></div>
+        <div><small>상대 분석</small><b>{prep.days}일 완료</b><span className="muted">{reach > prep.days && prep.daysUntil > 0 ? `${reach - prep.days}일 더 가능 · ` : ''}하루에 능력치 +{PREPARATION.perDay}</span></div>
         <div><small>그 경기 보너스</small><b className={prep.bonus ? 'good' : ''}>+{prep.bonus.toFixed(1)}</b><span className="muted">이번 경기 최대 +{(PREPARATION.perDay * reach).toFixed(1)}</span></div>
       </div>
       )}
@@ -81,7 +81,7 @@ function ScoutPanel({ prep, selected, compact, onPick }: { prep: PrepInfo; selec
       <button className={`opt ${selected ? 'on' : ''}`} disabled={!prep.canScout} onClick={onPick} style={{ opacity: prep.canScout ? 1 : 0.55 }}>
         <b>{prep.opponent} 분석·대비</b>
         {compact ? (
-          <span>{prep.canScout ? `오늘 훈련 대신 분석 · ${prep.days}/${reach}일 · 그 경기 능력치 +${prep.bonus.toFixed(1)}` : reason}</span>
+          <span>{prep.canScout ? `오늘 훈련 대신 분석 · ${prepProgress(prep)} · 그 경기 능력치 +${prep.bonus.toFixed(1)}` : reason}</span>
         ) : (
         <span>
           {prep.canScout ? '영상 분석과 맞춤 연습. 1일째는 주요 선수와 전술, 2일째는 강점·약점과 대응 실마리, 3일째는 선수별 성향과 벤치를 알아냅니다. 분석한 만큼 그 경기에서 능력치가 오르고, 상대의 허술한 쪽을 노리는 공격과 집중 마크도 더 잘 통합니다. 그날은 성장 훈련을 하지 않고, 컨디션은 조금만 씁니다.' : reason}
@@ -117,6 +117,9 @@ export default function TrainingView({ S, act }: ViewProps) {
   const shared = picked.length && picked.every((p) => p.focus === picked[0].focus) ? picked[0].focus ?? '' : 'mixed';
 
   const coach = staffEffects(staffOf(S.career));
+  // 오늘 이 메뉴로 훈련했을 때의 소모와, 밤사이 회복까지 더한 내일 아침 컨디션
+  const outlook = trainingOutlook(team, S.program, S.intensity, { camp: d?.camp, coach, skip: c.retired ? isRetired : undefined });
+  const change = Math.round(outlook.change);
 
   if (phone && pane === 'staff') {
     return (
@@ -174,7 +177,9 @@ export default function TrainingView({ S, act }: ViewProps) {
           {!phone && <Panel title="오늘 진행">
             <div className="kv">
               <div><small>팀 컨디션</small><b>{cond}</b><CondBar value={cond} wide /></div>
-              <div><small>오늘 소모 예상</small><b>{S.program === 'rest' ? '+18' : S.program === 'scout' ? '-2' : `-${I.cost}`}</b></div>
+              {/* 훈련으로 줄어드는 양과, 자고 일어난 뒤의 컨디션을 나눠 적는다 (밤사이 조금 회복하므로 둘은 다르다) */}
+              <div><small>{S.program === 'rest' ? '오늘 회복' : '훈련 소모'}</small><b className={change > 0 ? 'good' : ''}>{change > 0 ? `+${change}` : change}</b>{d?.camp && S.program !== 'rest' && S.program !== 'scout' && <span className="muted">합숙이라 더 지칩니다</span>}</div>
+              <div><small>내일 아침 예상</small><b>{Math.round(outlook.tomorrow)}</b><span className="muted">밤사이 회복 포함</span></div>
             </div>
             {d?.type === 'graduation'
               ? <p className="hint">오늘은 졸업식입니다. 훈련은 없고, 새 학년 첫날부터 다시 훈련합니다.</p>

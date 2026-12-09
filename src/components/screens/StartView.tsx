@@ -116,19 +116,20 @@ export default function StartView({ S, act }: { S: GameState; act: Act }) {
           <p className="pick-sub">원작 학교와 전력 상위 학교 {choices.length}개교 · 강한 순서</p>
           <div className="logo-grid">
             {choices.map((i) => {
-              const { t, ovr, rank } = info[p.regionIds[i]];
+              const { t, ovr, rank, level, goalShort } = info[p.regionIds[i]];
               return (
                 <button
                   key={t.id}
                   className={`logo-btn ${picked === i ? 'on' : ''}`}
                   aria-pressed={picked === i}
                   style={clubVars(t.name)}
-                  title={`${t.name} · 팀 전력 ${ovr} (현 내 ${rank}위)`}
+                  title={`${t.name} · 팀 전력 ${ovr} (현 내 ${rank}위) · 난이도 ${DIFFICULTY[level]} · 올해 목표 ${goalShort}`}
                   onClick={() => setPicked(i)}
                 >
                   <span className="logo-ring"><Crest name={t.name} size={46} /></span>
                   <b>{t.name}</b>
-                  <i>전력 {ovr}</i>
+                  {/* 고르기 전에 견줘 볼 수 있게 난이도를 카드에도 적는다 (자세한 까닭은 오른쪽) */}
+                  <i>전력 {ovr} · <span className={`diff d${level}`}>{DIFFICULTY[level]}</span></i>
                 </button>
               );
             })}

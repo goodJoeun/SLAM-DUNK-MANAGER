@@ -13,8 +13,8 @@ import type { ViewProps } from '@/components/shared/ui';
 
 type Tab = 'box' | 'shots' | 'log' | 'review';
 const TABS: [Tab, string][] = [['box', '박스스코어'], ['shots', '슛 분포'], ['log', '중계 기록'], ['review', '코치 총평']];
-// 휴대폰: 왜 이기고 졌는지(총평)를 먼저, 선수 기록은 핵심 칸만
-const PHONE_TABS: [Tab, string][] = [['review', '코치 총평'], ['box', '선수 기록']];
+// 휴대폰: 왜 이기고 졌는지(총평)를 먼저, 선수 기록은 핵심 칸만. 슛 분포와 중계 기록도 뒤쪽 탭으로 볼 수 있다
+const PHONE_TABS: [Tab, string][] = [['review', '코치 총평'], ['box', '선수 기록'], ['shots', '슛 분포'], ['log', '중계']];
 const SHOTS: [ShotType, string][] = [['rim', '골밑슛'], ['post', '포스트업'], ['mid', '미들슛'], ['three', '3점슛']];
 
 const pctText = (made: number, tried: number) => (tried ? `${((100 * made) / tried).toFixed(1)}%` : '-');
@@ -159,6 +159,15 @@ export default function ResultView({ S, act, match: m, faces }: ViewProps & { ma
         </div>
         {teamSide(1)}
       </header>
+
+      {/* 넓은 화면은 박스스코어부터 보이므로, 왜 이기고 졌는지 한 줄을 점수 바로 아래에 먼저 적는다 (휴대폰은 총평 탭이 먼저다) */}
+      {!phone && tab !== 'review' && review.length > 0 && (
+        <div className="rs-summary">
+          <Icon name="bulb" />
+          <p><b>코치 한마디</b> {review[0]}{moments[0] && <span className="muted"> · 승부처: {moments[0]}</span>}</p>
+          <button className="btn small ghost" onClick={() => setTab('review')}>총평 전체 보기</button>
+        </div>
+      )}
 
       <nav className="rs-tabs" role="tablist">
         {tabs.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>)}

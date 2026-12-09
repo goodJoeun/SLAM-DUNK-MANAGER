@@ -1,9 +1,10 @@
-import { rivalPrep, tacticsRead, PREPARATION, SEASON, campaignYears, finishFlags, knownOpponents, seasonGoal, today, userHasBye, userMatchDays, RECRUITING } from '@/game/career/season';
+import { rivalPrep, tacticsRead, PREPARATION, SEASON, campaignYears, finishFlags, knownOpponents, prepProgress, seasonGoal, today, userHasBye, userMatchDays, RECRUITING } from '@/game/career/season';
 import { PROGRAMS, INTENSITY, teamOverall } from '@/game/team/school';
 import type { Career, Team, Today } from '@/game/types';
 import type { Act, PlayingState } from '@/state/useGame';
 import { overall } from '@/game/match/engine';
 import { StandingsTable } from './CompView';
+import { EventPeople } from '@/components/layout/EventModal';
 import {
   Attr, CalendarStrip, CondBar, Crest, DEFENSE, FOCUS, FormPills, Icon, PageTitle, Panel, PosBadge, ResultList, SchoolName, clubColor, mean, teamName, usePhone, userTeam,
 } from '@/components/shared/ui';
@@ -63,6 +64,7 @@ function EventPanel({ S, act }: { S: PlayingState; act: Act }) {
       <Panel title={`오늘의 결정 · ${view.from}`} className="span-12 event">
         <h3 style={{ margin: '0 0 6px' }}>{view.title}</h3>
         {view.body.map((line) => <p key={line} style={{ margin: '0 0 10px' }}>{line}</p>)}
+        <EventPeople S={S} />
         <div className="opts event-opts">
           {view.options.map((o, i) => (
             <button key={o.label} className="opt" onClick={() => act('eventChoice', i)}>
@@ -172,7 +174,7 @@ function NextMatchPanel({ S, act, d, team }: { S: PlayingState; act: Act; d: Tod
       {prep && (
         <div className="notice" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <span style={{ flex: 1, minWidth: 200 }}>
-            다음 공식전 <b><SchoolName id={prep.opponentId} name={prep.opponent} onPick={(id) => act('school', id)} /></b> ({prep.daysUntil}일 후) · 상대 분석 {prep.days}/{PREPARATION.maxDays}일
+            다음 공식전 <b><SchoolName id={prep.opponentId} name={prep.opponent} onPick={(id) => act('school', id)} /></b> ({prep.daysUntil}일 후) · {prepProgress(prep)}
             {prep.days > 0 && <> · 그 경기 능력치 +{prep.bonus.toFixed(1)}</>}
           </span>
           {prep.canScout && S.program !== 'scout' && <button className="btn small primary" onClick={() => act('program', 'scout')} title="오늘의 훈련 메뉴를 상대 분석으로 바꿉니다. 날짜는 '계속'을 눌러야 넘어갑니다.">오늘 훈련을 상대 분석으로</button>}
@@ -277,9 +279,11 @@ export default function HomeView({ S, act }: ViewProps) {
           {matches.length ? (
             <ul className="lines">
               {matches.slice(0, 5).map((m) => (
-                <li key={m.id} className="click" onClick={() => act('openMessage', m.id)}>
-                  <span className="ellipsis"><b>{m.title.replace(/^(승리|패배) · /, '')}</b></span>
-                  <span className={`pill ${m.won ? 'good' : 'bad'}`}>{m.won ? '승' : '패'}</span>
+                <li key={m.id} className="click">
+                  <button type="button" className="line-btn" onClick={() => act('openMessage', m.id)}>
+                    <span className="ellipsis"><b>{m.title.replace(/^(승리|패배) · /, '')}</b></span>
+                    <span className={`pill ${m.won ? 'good' : 'bad'}`}>{m.won ? '승' : '패'}</span>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -294,9 +298,11 @@ export default function HomeView({ S, act }: ViewProps) {
         >
           <ul className="lines">
             {S.inbox.slice(0, 6).map((m) => (
-              <li key={m.id} className="click" onClick={() => act('openMessage', m.id)}>
-                <span className="ellipsis">{m.unread && <span className="badge" style={{ marginRight: 6 }}>N</span>}<b>{m.title}</b> <span className="muted">· {m.from}</span></span>
-                <span className="faint num">{m.year}년차 {m.day}일</span>
+              <li key={m.id} className="click">
+                <button type="button" className="line-btn" onClick={() => act('openMessage', m.id)}>
+                  <span className="ellipsis">{m.unread && <span className="badge" style={{ marginRight: 6 }} aria-label="읽지 않음">N</span>}<b>{m.title}</b> <span className="muted">· {m.from}</span></span>
+                  <span className="faint num">{m.year}년차 {m.day}일</span>
+                </button>
               </li>
             ))}
           </ul>
@@ -318,7 +324,7 @@ export default function HomeView({ S, act }: ViewProps) {
             <ol className="first-steps">
               <li><button onClick={() => act('screen', 'tactics')}><b>전술과 선발 보기</b><span>코치 추천을 그대로 써도 됩니다.</span></button></li>
               <li><button onClick={() => act('screen', 'training')}><b>훈련 메뉴 고르기</b><span>어떤 능력을 키울지 정합니다.</span></button></li>
-              <li><div><b>아래 "계속" 누르기</b><span>훈련하고 다음 날로 넘어갑니다. 경기일이 오면 버튼이 "경기 시작"으로 바뀝니다.</span></div></li>
+              <li><div><b>아래 "계속" 누르기</b><span>훈련하고 다음 날로 넘어갑니다. 경기일이 오면 버튼이 "경기 준비"로 바뀝니다.</span></div></li>
             </ol>
           </Panel>
         ) : (
@@ -357,16 +363,18 @@ export default function HomeView({ S, act }: ViewProps) {
             </span>
           </div>
           {c.year < campaignYears(c) && (
-            <div className="notice click" style={{ marginTop: 8, cursor: 'pointer' }} onClick={() => act('recruit')}>
+            <button type="button" className="notice notice-btn" style={{ marginTop: 8 }} onClick={() => act('recruit')}>
               <b>신입생 스카우트</b> · 영입 목표 {targets}/{RECRUITING.maxTargets}명<br />
               <span className="muted">{targets < RECRUITING.maxTargets ? (phone ? '내년에 데려올 선수를 정하세요.' : '중학 유망주 중 데려올 선수를 정하세요. 학년이 바뀔 때 결과가 나옵니다.') : '학년이 바뀔 때 영입 결과가 나옵니다.'}</span>
-            </div>
+            </button>
           )}
           {injured.length > 0 && (
             <ul className="lines">
               {injured.map((p) => (
-                <li key={p.id} className="click" onClick={() => act('player', p.id)}>
-                  <span><PosBadge pos={p.pos} /> <b>{p.name}</b></span><span className="pill bad">부상 {p.injuredDays}일</span>
+                <li key={p.id} className="click">
+                  <button type="button" className="line-btn" onClick={() => act('player', p.id)}>
+                    <span><PosBadge pos={p.pos} /> <b>{p.name}</b></span><span className="pill bad">부상 {p.injuredDays}일</span>
+                  </button>
                 </li>
               ))}
             </ul>

@@ -348,6 +348,21 @@ export function applyMatch(rng: Rng, team: Team, boxTeam: BoxTeam, opponentOvera
   return report;
 }
 
+// 오늘 이 메뉴로 훈련하면 팀 컨디션이 어떻게 되는지 (화면에 보여 주는 예상. trainTeam·overnight와 같은 식을 쓴다)
+//   change    오늘 훈련으로 바뀌는 평균 컨디션 (휴식은 +, 나머지는 -)
+//   tomorrow  밤사이 회복까지 더한 내일 아침의 평균 컨디션
+export function trainingOutlook(team: Team, program: ProgramKey, intensity: IntensityKey, { camp = false, coach, skip }: { camp?: boolean; coach?: CoachEffects; skip?: (p: Player) => boolean } = {}) {
+  const fit = team.players.filter((p) => !p.injuredDays && !skip?.(p));
+  if (!fit.length) return { change: 0, tomorrow: 0 };
+  const after = (p: Player) => {
+    if (program === 'scout') return Math.max(0, p.condition - SCOUT_COST);
+    if (program === 'rest') return Math.min(100, p.condition + GROWTH.restRecovery);
+    return Math.max(0, p.condition - INTENSITY[intensity].cost * (camp ? GROWTH.campCost : 1) * staminaCost(p) * (coach?.cost ?? 1));
+  };
+  const avg = (f: (p: Player) => number) => fit.reduce((s, p) => s + f(p), 0) / fit.length;
+  return { change: avg((p) => after(p) - p.condition), tomorrow: avg((p) => Math.min(100, after(p) + GROWTH.overnightRecovery)) };
+}
+
 // 하루가 끝날 때: 자고 나면 조금 회복하고, 부상은 하루씩 낫는다
 export function overnight(team: Team) {
   for (const p of team.players) {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PREPARATION } from '@/game/career/season';
+import { PREPARATION, campaignYears } from '@/game/career/season';
 import type { Career } from '@/game/types';
 import type { Message, MessageKind } from '@/state/inbox';
 import type { Act } from '@/state/useGame';
@@ -48,18 +48,24 @@ function MessageBody({ m, career, act }: { m: Message; career: Career; act: Act 
     case 'competition': {
       const c = m.competition;
       return c ? (
-        <div className="kv">
-          <div><small>우리 학교</small><b style={{ fontSize: 15 }}>{c.userFinish}</b></div>
-          <div><small>현 예선 1위</small><b style={{ fontSize: 15 }}>{c.prefChampion}</b></div>
-          <div><small>전국 우승</small><b style={{ fontSize: 15 }}>{c.champion}</b></div>
-        </div>
+        <>
+          <div className="kv">
+            <div><small>우리 학교</small><b style={{ fontSize: 15 }}>{c.userFinish}</b></div>
+            <div><small>현 예선 1위</small><b style={{ fontSize: 15 }}>{c.prefChampion}</b></div>
+            <div><small>전국 우승</small><b style={{ fontSize: 15 }}>{c.champion}</b></div>
+          </div>
+          <p className="msg-go"><button className="btn small" onClick={() => act('screen', 'records')}>역대 대회 성적 보기</button></p>
+        </>
       ) : null;
     }
     case 'injury':
       return (
-        <ul className="lines">
-          {(m.injuries ?? []).map((i) => <li key={i.id}><b>{i.name}</b><span className="pill bad">{i.days}일 결장</span></li>)}
-        </ul>
+        <>
+          <ul className="lines">
+            {(m.injuries ?? []).map((i) => <li key={i.id}><b>{i.name}</b><span className="pill bad">{i.days}일 결장</span></li>)}
+          </ul>
+          <p className="msg-go"><button className="btn small" onClick={() => act('screen', 'tactics')}><Icon name="tactics" />선발 명단 확인하기</button></p>
+        </>
       );
     case 'season':
       return (
@@ -97,6 +103,13 @@ function MessageBody({ m, career, act }: { m: Message; career: Career; act: Act 
             <ul className="lines">{m.missed.map((p) => (
               <li key={p.name}><span><PosBadge pos={p.pos} /> <b>{p.name}</b> <span className="muted">다른 학교로 진학했습니다</span></span><span className="row"><Stars value={potentialStars(p.potential ?? 50)} /><Attr v={p.ovr} /></span></li>
             ))}</ul></>}
+          {/* 읽고 나서 할 일로 바로 간다 */}
+          {(m.recruits || m.yearReview) && (
+            <p className="msg-go">
+              {m.recruits && <button className="btn small" onClick={() => act('screen', 'squad')}><Icon name="squad" />새 선수단 보기</button>}
+              {m.yearReview && <button className="btn small" onClick={() => act('screen', 'records')}>역대 대회 성적 보기</button>}
+            </p>
+          )}
         </>
       );
     case 'scout': {
@@ -121,7 +134,15 @@ function MessageBody({ m, career, act }: { m: Message; career: Career; act: Act 
       );
     }
     default:
-      return <>{(m.body ?? [m.summary]).map((t) => <p key={t}>{t}</p>)}</>;
+      return (
+        <>
+          {(m.body ?? [m.summary]).map((t) => <p key={t}>{t}</p>)}
+          {/* 유망주 명단: 글로 길을 설명하는 대신 버튼으로 바로 보낸다 (그해의 명단일 때만) */}
+          {m.title.includes('유망주 명단') && m.year === career.year && career.year < campaignYears(career) && (
+            <p className="msg-go"><button className="btn small primary" onClick={() => act('recruit')}>영입 목표 정하기</button></p>
+          )}
+        </>
+      );
   }
 }
 
@@ -153,16 +174,18 @@ export default function InboxView({ S, act }: ViewProps) {
       <div className={`inbox ${selected ? 'has-sel' : ''}`}>
         <ul className="msg-list">
           {list.map((m) => (
-            <li key={m.id} className={`${m.unread ? 'unread' : ''} ${selected?.id === m.id ? 'on' : ''}`} onClick={() => act('openMessage', m.id)}>
-              <span className={`msg-ico k-${m.kind}`}><Icon name={KIND_ICON[m.kind]} /></span>
-              <div style={{ minWidth: 0 }}>
-                <div className="msg-top"><span className="from">{m.from}</span><span>{m.year}년차 {m.day}일</span></div>
-                <b>{m.title}</b>
-                <span className="msg-sum">{m.summary}</span>
-              </div>
+            <li key={m.id} className={`${m.unread ? 'unread' : ''} ${selected?.id === m.id ? 'on' : ''}`}>
+              <button type="button" className="msg-row" aria-current={selected?.id === m.id ? 'true' : undefined} onClick={() => act('openMessage', m.id)}>
+                <span className={`msg-ico k-${m.kind}`}><Icon name={KIND_ICON[m.kind]} /></span>
+                <span className="msg-text">
+                  <span className="msg-top"><span className="from">{m.from}{m.unread && <span className="sr-only"> (읽지 않음)</span>}</span><span>{m.year}년차 {m.day}일</span></span>
+                  <b>{m.title}</b>
+                  <span className="msg-sum">{m.summary}</span>
+                </span>
+              </button>
             </li>
           ))}
-          {!list.length && <li className="empty" style={{ display: 'block', cursor: 'default' }}>{S.inbox.length ? '이 분류에는 소식이 없습니다.' : '아직 받은 소식이 없습니다.'}</li>}
+          {!list.length && <li className="empty">{S.inbox.length ? '이 분류에는 소식이 없습니다.' : '아직 받은 소식이 없습니다.'}</li>}
         </ul>
         {selected
           ? <MessageView m={selected} career={S.career} act={act} />

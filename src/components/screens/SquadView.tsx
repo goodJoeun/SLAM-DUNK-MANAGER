@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { PROGRAMS, SCHOOL, teamOverall } from '@/game/team/school';
 import { RECRUITING, campaignYears, prospectsOf, recruitChance } from '@/game/career/season';
@@ -9,7 +9,7 @@ import type { Career, Player, RatingKey, TrendPoint } from '@/game/types';
 import type { Act } from '@/state/useGame';
 import Portrait, { PortraitEditor, licensedPortrait } from '@/components/shared/Portrait';
 import {
-  ATTR_GROUPS, Attr, CondBar, Crest, Icon, PageTitle, Panel, POS_NAME, PosBadge, RATING_SHORT, Rating, Seg, Select, Sheet, Stars,
+  ATTR_GROUPS, Attr, CondBar, Crest, Icon, PageTitle, Panel, POS_NAME, PosBadge, RATING_SHORT, Rating, Seg, Select, Sheet, SortTh, Stars,
   abilityStars, attrClass, pct, potentialStars, usePhone, userTeam,
 } from '@/components/shared/ui';
 import type { ViewProps } from '@/components/shared/ui';
@@ -42,7 +42,7 @@ function RecruitPanel({ c, act }: { c: Career; act: Act }) {
                   return (
                     <tr key={p.id} className="click" onClick={() => act('player', p.id)}>
                       <td className="l"><PosBadge pos={p.pos} /></td>
-                      <td className="l name">{p.name}</td>
+                      <td className="l name"><button type="button" className="name-link" data-player={p.id}>{p.name}</button></td>
                       <td className="c">{p.year}</td>
                       <td className="l">
                         {p.fixed ? <span className="pill">원작 선수</span> : p.joined!.scouted ? <span className="pill good">영입 성공</span> : p.joined!.star ? <span className="pill warn">특급 신입생</span> : <span className="muted">일반 입학</span>}
@@ -62,6 +62,7 @@ function RecruitPanel({ c, act }: { c: Career; act: Act }) {
     );
   }
   const targets = c.recruitTargets ?? [];
+  const full = targets.length >= RECRUITING.maxTargets;
   const prospects = [...prospectsOf(c)].sort((a, b) => overall(b.player) - overall(a.player));
   const leaving = team.players.filter((p) => p.year >= 3);
   const staying = team.players.filter((p) => p.year < 3);
@@ -70,7 +71,20 @@ function RecruitPanel({ c, act }: { c: Career; act: Act }) {
   const laterYears = [...new Set(laterOriginals.map((x) => x.year))];
   return (
     <>
-      <Panel title="신입생 스카우트" flush action={<span className="hint">영입 목표 {targets.length}/{RECRUITING.maxTargets}명</span>}>
+      {/* 누구를 뽑을지 정하기 전에 봐야 하는 것: 내년에 어느 포지션이 비는지 */}
+      <Panel title="내년 선수단 전망">
+        <p className="muted">
+          3학년 {leaving.length}명이 졸업하고 신입생 {Math.max(SCHOOL.classSize, originals.length)}명 안팎이 들어옵니다{targets.length > 0 && <> (영입에 성공한 유망주는 이와 별도)</>}.
+          {originals.length > 0 && <> 원작 선수 <b>{originals.map((p) => p.name).join(', ')}</b>의 입학이 정해져 있습니다.</>}
+          {laterYears.map((y) => <span key={y}> {y}년차에는 <b>{laterOriginals.filter((x) => x.year === y).map((x) => x.name).join(', ')}</b>도 입학합니다.</span>)} 남는 선수의 포지션별 인원:
+        </p>
+        <div className="row" style={{ gap: 16, flexWrap: 'wrap' }}>
+          {[1, 2, 3, 4, 5].map((pos) => <span key={pos} className="row" style={{ gap: 6 }}><PosBadge pos={pos} /><b>{staying.filter((p) => p.pos === pos).length}명</b></span>)}
+        </div>
+      </Panel>
+      <Panel title="신입생 스카우트" flush action={<span className={`pill ${full ? 'club' : ''}`}>영입 목표 {targets.length}/{RECRUITING.maxTargets}명</span>}>
+        {/* 목표가 다 차면 나머지 버튼이 꺼진다: 왜 꺼졌는지와 바꾸는 법을 적는다 */}
+        {full && <p className="hint pad" role="status">영입 목표 {RECRUITING.maxTargets}명을 모두 정했습니다. 다른 선수로 바꾸려면 먼저 목표 하나를 해제하세요.</p>}
         {phone ? (
           <ul className="roster">
             {prospects.map((x) => {
@@ -115,16 +129,6 @@ function RecruitPanel({ c, act }: { c: Career; act: Act }) {
           </tbody>
         </table></div>
         )}
-      </Panel>
-      <Panel title="내년 선수단 전망">
-        <p className="muted">
-          3학년 {leaving.length}명이 졸업하고 신입생 {Math.max(SCHOOL.classSize, originals.length)}명 안팎이 들어옵니다{targets.length > 0 && <> (영입에 성공한 유망주는 이와 별도)</>}.
-          {originals.length > 0 && <> 원작 선수 <b>{originals.map((p) => p.name).join(', ')}</b>의 입학이 정해져 있습니다.</>}
-          {laterYears.map((y) => <span key={y}> {y}년차에는 <b>{laterOriginals.filter((x) => x.year === y).map((x) => x.name).join(', ')}</b>도 입학합니다.</span>)} 남는 선수의 포지션별 인원:
-        </p>
-        <div className="row" style={{ gap: 16, flexWrap: 'wrap' }}>
-          {[1, 2, 3, 4, 5].map((pos) => <span key={pos} className="row" style={{ gap: 6 }}><PosBadge pos={pos} /><b>{staying.filter((p) => p.pos === pos).length}명</b></span>)}
-        </div>
       </Panel>
       <p className="hint d-only">
         영입 목표는 {RECRUITING.maxTargets}명까지 정할 수 있고, 학년이 바뀔 때 결과가 나옵니다. 학교 수준({team.prestige})이 높을수록, 교장의 신임({c.trust ?? 50})이 클수록 잘 옵니다.
@@ -190,10 +194,21 @@ function PlayerProfile({ c, player: p, index, act, portraits }: {
   const games = [...(c.gameLog?.[p.id] ?? [])].reverse();
   const recent = games.slice(0, 8);
   const now = (c.year - 1) * c.calendar.length + c.dayIndex;
+  // 상세로 들어오면 초점을 '선수단'(뒤로) 버튼에 두고, Esc로도 돌아간다. 앞뒤 선수로 넘길 때는 누른 버튼에 초점을 그대로 둔다
+  const back = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!document.activeElement?.closest('.profile-nav')) back.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      act('player', null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [act]);
   return (
     <div className="page">
-      <div className="row between">
-        <button className="btn small ghost" onClick={() => act('player', null)}><Icon name="back" />선수단</button>
+      <div className="row between profile-nav">
+        <button ref={back} className="btn small ghost" onClick={() => act('player', null)}><Icon name="back" />선수단</button>
         <div className="row">
           <button className="btn small ghost" onClick={() => act('player', prev.id)}><Icon name="back" />{prev.name}</button>
           <button className="btn small ghost" onClick={() => act('player', next.id)}>{next.name}<Icon name="next" /></button>
@@ -359,7 +374,7 @@ function sortValue(c: Career, p: Player, key: SortKey, index: number): number | 
   const per = (x: number | undefined) => (s?.gp ? (x ?? 0) / s.gp : -1);
   switch (key) {
     case 'lineup': return -index;
-    case 'pos': return -p.pos;
+    case 'pos': return p.pos;
     case 'name': return p.name;
     case 'year': return p.year;
     case 'ovr': return overall(p);
@@ -389,7 +404,7 @@ function status(p: Player, index: number) {
 function RosterList({ players, portraits, act }: { players: Player[]; portraits: Record<string, string>; act: Act }) {
   const row = (p: Player) => (
     <li key={p.id}>
-      <button className={`roster-row ${p.injuredDays ? 'dim' : ''}`} onClick={() => act('player', p.id)}>
+      <button className={`roster-row ${p.injuredDays ? 'dim' : ''}`} data-player={p.id} onClick={() => act('player', p.id)}>
         <Portrait name={p.name} src={portraits[p.name] ?? licensedPortrait(p)} size={36} round />
         <span className="rr-who">
           <b>{p.name}</b>
@@ -413,10 +428,20 @@ const PHONE_VIEWS = { attrs: '선수', recruit: '신입생 스카우트' };
 export default function SquadView({ S, act }: ViewProps) {
   const phone = usePhone();
   const [view, setView] = useState<View>(S.squadTab === 'recruit' ? 'recruit' : 'attrs');
-  const [sort, setSort] = useState<SortKey>('lineup');
+  // 정렬: 머리글을 처음 누르면 그 칸의 기본 방향(숫자는 높은 순, 이름·포지션은 앞 순서), 다시 누르면 반대, 한 번 더 누르면 선발 순서로
+  const [order, setOrder] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'lineup', dir: 'desc' });
+  const sort = order.key;
   const c = S.career;
   const team = userTeam(c);
   const selectedIndex = team.players.findIndex((x) => x.id === S.playerId);
+  // 선수 상세에서 돌아오면 초점을 그 선수의 줄로 돌려준다 (키보드로 여러 선수를 차례로 볼 때 맨 위에서 다시 시작하지 않게)
+  const lastPlayer = useRef<string | null>(null);
+  useEffect(() => {
+    if (S.playerId) { lastPlayer.current = S.playerId; return; }
+    const id = lastPlayer.current;
+    lastPlayer.current = null;
+    if (id) document.querySelector<HTMLElement>(`[data-player="${id}"]`)?.focus({ preventScroll: true });
+  }, [S.playerId]);
   if (selectedIndex >= 0) return <PlayerProfile c={c} player={team.players[selectedIndex]} index={selectedIndex} act={act} portraits={S.portraits} />;
   if (phone) {
     return (
@@ -431,14 +456,24 @@ export default function SquadView({ S, act }: ViewProps) {
 
   const rows = team.players.map((p, i) => ({ p, i }));
   if (sort !== 'lineup') {
+    const sign = order.dir === 'asc' ? 1 : -1;
     rows.sort((a, b) => {
       const x = sortValue(c, a.p, sort, a.i);
       const y = sortValue(c, b.p, sort, b.i);
-      return typeof x === 'string' ? x.localeCompare(String(y)) : (y as number) - x;
+      if (typeof x === 'string') return sign * x.localeCompare(String(y), 'ko') || a.i - b.i;
+      // 기록이 없는 선수(-1)는 어느 방향이든 맨 아래에 둔다
+      if ((x < 0) !== ((y as number) < 0)) return x < 0 ? 1 : -1;
+      return sign * (x - (y as number)) || a.i - b.i;
     });
   }
+  const firstDir = (key: SortKey) => (key === 'name' || key === 'pos' ? 'asc' : 'desc');
+  const sortBy = (key: SortKey) => setOrder(
+    order.key !== key ? { key, dir: firstDir(key) }
+      : order.dir === firstDir(key) ? { key, dir: order.dir === 'asc' ? 'desc' : 'asc' }
+        : { key: 'lineup', dir: 'desc' },
+  );
   const th = (key: SortKey, label: string, cls = '', title?: string) => (
-    <th key={key} title={title} className={`sortable ${sort === key ? 'sorted' : ''} ${cls}`} onClick={() => setSort(sort === key ? 'lineup' : key)}>{label}</th>
+    <SortTh key={key} label={label} title={title} className={cls} dir={sort === key ? order.dir : null} onSort={() => sortBy(key)} />
   );
   const everyone = team.players;
   const fit = everyone.filter((p) => !p.injuredDays);
@@ -456,7 +491,8 @@ export default function SquadView({ S, act }: ViewProps) {
       <span className="name-cell">
         <Portrait name={p.name} src={S.portraits[p.name] ?? licensedPortrait(p)} size={26} round />
         <span className="gt-name">
-          <b>{p.name}{p.fixed && <i className="faint" title="원작에 나오는 선수"> ★</i>}</b>
+          {/* 줄을 눌러도 열리지만, Tab으로 닿는 곳은 이 이름 버튼이다 (눌림은 줄이 받는다) */}
+          <button type="button" className="name-link" data-player={p.id} aria-label={`${p.name} 상세 보기`}><b>{p.name}{p.fixed && <i className="faint" title="원작에 나오는 선수"> ★</i>}</b></button>
           {p.injuredDays ? <small className="bad">부상 {p.injuredDays}일</small> : null}
         </span>
       </span>
@@ -485,7 +521,7 @@ export default function SquadView({ S, act }: ViewProps) {
     <Sheet
       icon="squad"
       title="선수단"
-      sub={`${everyone.length}명 · 팀 전력 ${teamOverall(team)} · 머리글을 누르면 정렬, 선수를 누르면 상세`}
+      sub={`${everyone.length}명 · 팀 전력 ${teamOverall(team)} · 머리글을 누르면 정렬(다시 누르면 반대로), 선수를 누르면 상세`}
       actions={<Seg options={VIEWS} value={view} onChange={(v) => setView(v as View)} />}
     >
       {view === 'recruit' ? <div className="sheet-pad"><RecruitPanel c={c} act={act} /></div> : view === 'attrs' ? (

@@ -38,7 +38,7 @@ export function TeamBoard({ team, stats, selected, numbered = false, denyId, tag
       <tr key={p.id} className={`click ${selected === p.id ? 'sel' : ''} ${p.out ? 'off' : ''}`} onClick={() => press(p.id)}>
         <td className="n">
           {numbered && slot != null && <i className="slot-no" title={`코트 그림의 ${slot + 1}번`}>{slot + 1}</i>}
-          <b>{p.name}</b>
+          <button type="button" className="name-link" aria-pressed={selected === p.id ? true : undefined}><b>{p.name}</b></button>
           {tags.length > 0 && <i className="tb-tag" title={tags.join(' · ')}>{tags[0] === '에이스' ? '에이스' : '지시'}</i>}
           {denyId === p.id && <i className="tb-tag bad" title="집중 마크를 걸어 둔 선수">마크</i>}
         </td>

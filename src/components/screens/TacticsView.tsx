@@ -7,7 +7,7 @@ import { READ, tacticsRead, today, userMatchDays } from '@/game/career/season';
 import { scoutReport } from '@/game/coach/scouting';
 import { adviceNoise, adviseTactics, mockWins } from '@/game/coach/advice';
 import type { TacticsAdvice } from '@/game/coach/advice';
-import { Attr, CondBar, DEFENSE, FOCUS, Icon, PACE, POS, PageTitle, Panel, PosBadge, Seg, Select, TacticSelects, mean, usePhone, userTeam } from '@/components/shared/ui';
+import { Attr, CondBar, DEFENSE, FOCUS, Icon, PACE, POS, PageTitle, Panel, PosBadge, Seg, Select, TacticSelects, mean, pressable, usePhone, userTeam } from '@/components/shared/ui';
 import type { ViewProps } from '@/components/shared/ui';
 
 const FOCUS_INFO: Record<Focus, string> = {
@@ -349,7 +349,7 @@ export default function TacticsView({ S, act }: ViewProps) {
           </Panel>
           <Panel title="벤치" flush>
             {bench.map((p) => (
-              <div key={p.id} className={`bench-row ${p.injuredDays ? 'off' : ''}`} onClick={() => pickBench(p.id, !!p.injuredDays)}>
+              <div key={p.id} className={`bench-row ${p.injuredDays ? 'off' : ''}`} aria-disabled={p.injuredDays ? true : undefined} {...pressable(() => pickBench(p.id, !!p.injuredDays))}>
                 <PosBadge pos={p.pos} />
                 <span className="nm">{p.name}</span>
                 <CondBar value={p.condition} />

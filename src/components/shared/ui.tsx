@@ -1,5 +1,5 @@
 // 여러 화면이 함께 쓰는 작은 부품과 표기 규칙.
-import { useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { useDialog } from './dialog';
 import { ORIGINAL } from '@/game/data/original';
 import crestSvgs from '@/game/data/crest-svgs.json';
@@ -295,6 +295,22 @@ export function Seg({ options, value, onChange, titles, label }: {
   );
 }
 
+// 버튼으로 만들 수 없는 줄(안에 다른 버튼이 든 줄, 그림 속 선수)도 Tab으로 닿고 Enter·스페이스로 눌리게 한다.
+// 안쪽 버튼에서 누른 키는 그 버튼의 것이므로 건드리지 않는다
+export function pressable(onPress: (() => void) | undefined) {
+  if (!onPress) return {};
+  return {
+    role: 'button' as const,
+    tabIndex: 0,
+    onClick: onPress,
+    onKeyDown: (e: KeyboardEvent<Element>) => {
+      if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      onPress();
+    },
+  };
+}
+
 // 정렬할 수 있는 표 머리글: 머리글 안의 버튼이 초점을 받고(Tab), 지금 정렬된 칸과 방향을 화살표와 aria-sort로 알린다
 export type SortDir = 'asc' | 'desc' | null;
 export function SortTh({ label, title, className = '', dir, onSort }: { label: string; title?: string; className?: string; dir: SortDir; onSort: () => void }) {
@@ -306,11 +322,12 @@ export function SortTh({ label, title, className = '', dir, onSort }: { label: s
 }
 
 // 창의 상자: 열리면 초점을 안으로 옮기고 가두며, Esc로 닫고, 닫히면 창을 연 곳으로 초점을 돌려준다 (dialog.ts)
-export function ModalBox({ className, labelledBy, label, role = 'dialog', style, onClose, children }: {
-  className: string; labelledBy?: string; label?: string; role?: 'dialog' | 'alertdialog'; style?: CSSProperties; onClose: () => void; children: ReactNode;
+// focusBox: 첫 버튼 대신 창 자체에 초점을 둔다 (갑자기 뜨는 창: 누르던 키가 첫 버튼을 실행하지 않게)
+export function ModalBox({ className, labelledBy, label, role = 'dialog', style, focusBox, onClose, children }: {
+  className: string; labelledBy?: string; label?: string; role?: 'dialog' | 'alertdialog'; style?: CSSProperties; focusBox?: boolean; onClose: () => void; children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  useDialog(box, onClose);
+  useDialog(box, onClose, { focusBox });
   return (
     <div ref={box} className={className} role={role} aria-modal="true" aria-labelledby={labelledBy} aria-label={label} tabIndex={-1} style={style} onClick={(e) => e.stopPropagation()}>
       {children}

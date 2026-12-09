@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { leaderboard } from '@/game/career/season';
 import type { BoardKey, BoardRow } from '@/game/types';
-import { Crest, PosBadge, SchoolName, Seg, Sheet } from '@/components/shared/ui';
+import { Crest, PosBadge, SchoolName, Seg, Sheet, SortTh } from '@/components/shared/ui';
 import type { ViewProps } from '@/components/shared/ui';
 
 type Scope = 'pref' | 'comp';
@@ -33,11 +33,15 @@ export default function LeadersView({ S, act }: ViewProps) {
   const c = S.career;
   const [scope, setScope] = useState<Scope>('pref');
   const [sort, setSort] = useState<BoardKey>('pts');
+  const [asc, setAsc] = useState(false); // 같은 머리글을 다시 누르면 낮은 순으로 뒤집는다
+  const sortBy = (key: BoardKey) => { setAsc(key === sort ? !asc : false); setSort(key); };
   const all = useMemo(() => leaderboard(c, scope), [c, scope, c.dayIndex, c.year]);
   const rows = useMemo(
-    () => all.filter((r) => qualifies(r, sort)).sort((a, b) => value(b, sort) - value(a, sort) || b.pts - a.pts).slice(0, LIMIT),
-    [all, sort],
+    () => all.filter((r) => qualifies(r, sort)).sort((a, b) => (asc ? value(a, sort) - value(b, sort) : value(b, sort) - value(a, sort)) || b.pts - a.pts).slice(0, LIMIT),
+    [all, sort, asc],
   );
+  const ranked = all.filter((r) => qualifies(r, sort)).length;
+  const sortLabel = COLS.find((col) => col.key === sort)!;
   const compName = c.compStats?.name;
   const scopes = { pref: c.prefecture, comp: compName ? `${compName}` : '대회' };
   const sub = scope === 'pref'
@@ -53,7 +57,7 @@ export default function LeadersView({ S, act }: ViewProps) {
     <Sheet
       icon="chart"
       title="리더보드"
-      sub={`${sub} · 머리글을 누르면 그 기록 순으로`}
+      sub={`${sub} · ${sortLabel.label} ${asc ? '낮은' : '높은'} 순${ranked > LIMIT ? ` 상위 ${LIMIT}명` : ''}${sort === 'fg' ? ' (경기당 야투 4개 이상)' : sort === 'tp' ? ' (경기당 3점슛 2개 이상)' : ''} · 머리글을 누르면 그 기록 순으로`}
       actions={<Seg options={scopes} value={scope} onChange={(v) => setScope(v as Scope)} />}
     >
       {rows.length ? (
@@ -65,7 +69,7 @@ export default function LeadersView({ S, act }: ViewProps) {
               <th className="l">학교</th>
               <th>포지션</th>
               {COLS.map((col) => (
-                <th key={col.key} title={col.title} className={`sortable ${col.group ? 'gb' : ''} ${sort === col.key ? 'sorted' : ''}`} onClick={() => setSort(col.key)}>{col.label}</th>
+                <SortTh key={col.key} label={col.label} title={col.title} className={col.group ? 'gb' : ''} dir={sort === col.key ? (asc ? 'asc' : 'desc') : null} onSort={() => sortBy(col.key)} />
               ))}
             </tr>
           </thead>
@@ -74,7 +78,7 @@ export default function LeadersView({ S, act }: ViewProps) {
               // 우리 선수는 누르면 선수 상세로 간다
               <tr key={r.id} className={r.mine ? 'me click' : ''} onClick={r.mine ? () => act('player', r.id) : undefined}>
                 <td className={`rank ${i < 3 ? 'top' : ''}`}>{i + 1}</td>
-                <td className="stick"><span className="gt-name"><b>{r.name}</b></span></td>
+                <td className="stick"><span className="gt-name">{r.mine ? <button type="button" className="name-link" aria-label={`${r.name} 상세 보기`}><b>{r.name}</b></button> : <b>{r.name}</b>}</span></td>
                 <td className="l">
                   <span className="lb-school"><Crest name={r.team} size={18} />{r.local ? <SchoolName id={r.teamId} name={r.team} onPick={(id) => act('school', id)} /> : r.team}</span>
                 </td>

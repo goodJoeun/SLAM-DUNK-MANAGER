@@ -13,9 +13,10 @@ import { tipOffScene } from '@/components/court/choreo';
 import Portrait, { licensedPortrait } from '@/components/shared/Portrait';
 import {
   ATTR_GROUPS, Attr, CondBar, Crest, DEFENSE, DEFENSE_ROLE, DEFENSE_ROLE_INFO, FOCUS, Icon, OFFENSE_ROLE, OFFENSE_ROLE_INFO, PACE, POS_NAME, Panel, PosBadge, RATING_SHORT, Seg, Select,
-  TacticSelects, matchColors, usePhone,
+  ModalBox, TacticSelects, condClass, matchColors, pressable, usePhone,
 } from '@/components/shared/ui';
 import { TRAITS, traitOf } from '@/game/team/people';
+import { useDialog } from '@/components/shared/dialog';
 import type { Player } from '@/game/types';
 import type { ViewProps } from '@/components/shared/ui';
 
@@ -87,14 +88,15 @@ function PlayerRow({ player: p, faces, selected = false, tags, no, onClick, onIn
 }) {
   return (
     <>
-      <div className={`bench-row ${onInfo ? 'has-info' : ''} ${selected ? 'sel' : ''} ${onClick && p.out ? 'off' : ''} ${onClick ? '' : 'static'}`} onClick={onClick}>
+      <div className={`bench-row ${onInfo ? 'has-info' : ''} ${selected ? 'sel' : ''} ${onClick && p.out ? 'off' : ''} ${onClick ? '' : 'static'}`} aria-label={onClick ? `${p.name} 종합 ${p.ovr} 체력 ${p.energy}` : undefined} {...pressable(onClick)}>
         <PosBadge pos={p.pos} />
         <span className="nm name-cell">
           {no != null && <i className="slot-no" title={`코트 그림의 ${no}번`}>{no}</i>}
           <Portrait name={p.name} src={faces[p.id]} size={26} round />
           <span className="nm-text"><span className="nm-name">{p.name}</span> <span className="faint">{p.ovr}</span></span>
         </span>
-        <CondBar value={p.energy} />
+        {/* 교체를 고를 때 가장 먼저 보는 값이라 막대만 두지 않고 숫자도 적는다 */}
+        <span className="cond-cell" title={`체력 ${p.energy}`}><b className={`en ${condClass(p.energy)}`}>{p.energy}</b><CondBar value={p.energy} /></span>
         <span className="num">{p.pts}점</span>
         <span className={`num ${p.pf >= 4 ? 'bad' : 'faint'}`}>{p.pf}F</span>
         {onInfo && <button className="btn ghost small info-btn" title={`${p.name} 능력치 보기`} onClick={(e) => { e.stopPropagation(); onInfo(p.id); }}>정보</button>}
@@ -234,20 +236,20 @@ function PlayerCard({ player: p, live, stat, faces, team, mine, onStep, onClose 
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowLeft') onStep(-1);
+      if (e.key === 'ArrowLeft') onStep(-1);
       else if (e.key === 'ArrowRight') onStep(1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, onStep]);
+  }, [onStep]);
   // 창이 화면보다 길 때(휴대폰): 열거나 선수를 넘길 때마다 맨 위(이름)부터 보여 준다
   const card = useRef<HTMLDivElement>(null);
+  useDialog(card, onClose); // 초점을 창 안에 두고, Esc로 닫고, 닫히면 창을 연 줄로 초점을 돌려준다
   useEffect(() => { card.current?.scrollTo(0, 0); }, [p.id]);
   const trait = TRAITS[traitOf(p)];
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div ref={card} className="modal player-card" role="dialog" aria-modal="true" aria-labelledby="pc-title" onClick={(e) => e.stopPropagation()}>
+      <div ref={card} className="modal player-card" role="dialog" aria-modal="true" aria-labelledby="pc-title" tabIndex={-1} onClick={(e) => e.stopPropagation()}>
         <div className="pc-head">
           <Portrait name={p.name} src={faces[p.id]} size={56} round />
           <div style={{ minWidth: 0, flex: 1 }}>
@@ -378,6 +380,17 @@ export default function MatchView({ S, act, match: m }: ViewProps & { match: Act
   const [confirmSkip, setConfirmSkip] = useState(false);
   // 능력치 창에 띄운 선수 (내 선수·상대 선수)
   const [infoId, setInfoId] = useState<string | null>(null);
+  // Esc: 고른 선수의 지시·교체 창을 닫는다 (그 위에 다른 창이 떠 있으면 그 창이 먼저 받는다)
+  const selectedId = v.finished ? null : m.selected;
+  useEffect(() => {
+    if (!selectedId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      act('pick', 'court', selectedId);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedId, act]);
   const info = (id: string) => setInfoId(id);
   const infoTeam = infoId ? live.teams.find((team) => [...team.court, ...team.bench].some((p) => p.id === infoId)) : undefined;
   const infoPlayer = infoTeam?.id ? S.career.teams[infoTeam.id]?.players.find((p) => p.id === infoId) : undefined;
@@ -547,7 +560,7 @@ export default function MatchView({ S, act, match: m }: ViewProps & { match: Act
                   </div>
                 )}
                 <RoleEdit role={t.roles?.[outgoing.id]} onChange={(kind, value) => act('playerRole', outgoing.id, kind, value)} />
-                <div className="sub-hint">대신 들어갈 선수 · 누르면 교체 · 포지션이 가까운 순</div>
+                <div className="sub-hint"><b>{outgoing.name}</b> 대신 들어갈 선수를 누르면 바로 교체됩니다 · 포지션이 가까운 순 · 숫자는 체력</div>
                 {benchFor(outgoing).map((p) => (
                   <PlayerRow key={p.id} faces={faces} player={p} onClick={() => act('pick', 'bench', p.id)} onInfo={info} />
                 ))}
@@ -606,7 +619,8 @@ export default function MatchView({ S, act, match: m }: ViewProps & { match: Act
               : <button className="btn primary play-btn" onClick={() => act('play')}><Icon name="next" />{started ? '계속 진행' : '1쿼터 시작'}</button>}
             {/* 시작 전에는 홈으로 돌아가 준비를 마저 할 수 있다 (휴대폰에서도 더보기를 열지 않고 보이게 재생 버튼 옆에 둔다) */}
             {!started && !m.playing && <button className="btn leave-btn" onClick={() => act('leaveMatch')} title="날짜와 경기 기록은 그대로입니다. 홈에서 선발·전술·훈련을 마저 확인하고 다시 들어올 수 있습니다"><Icon name="back" />홈으로</button>}
-            <Seg options={SPEED_OPTIONS} value={prefs.speed} onChange={(k) => act('speed', k as SpeedKey)} />
+            {/* 전술의 '공격 템포'(팀이 공격하는 빠르기)와 헷갈리지 않게 이름을 붙인다: 이쪽은 화면이 흘러가는 빠르기 */}
+            <span className="speed-pick"><small className="d-only">재생 속도</small><Seg label="재생 속도" options={SPEED_OPTIONS} value={prefs.speed} onChange={(k) => act('speed', k as SpeedKey)} /></span>
             <button className="btn" disabled={!mine.timeoutsLeft} onClick={() => act('timeout')}>작전 타임 ({mine.timeoutsLeft})</button>
             <button className="btn more-btn" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>{moreOpen ? '접기' : '더보기'}</button>
             <div className="ctl-more">
@@ -634,7 +648,8 @@ export default function MatchView({ S, act, match: m }: ViewProps & { match: Act
       {/* 쿼터 사이 휴식만으로 멈췄으면 아래 휴식 화면이 같은 내용을 보여 주므로 띠는 생략한다 */}
       {pauseShown && !pauseSeen && (
         <div className="modal-backdrop pause-backdrop">
-          <div className="modal pause-modal" role="alertdialog" aria-modal="true" aria-labelledby="pause-title">
+          {/* 경기가 흐르다 갑자기 뜨는 창이라 초점은 창 자체에 둔다 (스페이스·Enter를 누르던 손이 교체를 실행하지 않게). Esc는 '닫고 살펴보기' */}
+          <ModalBox className="modal pause-modal" role="alertdialog" labelledBy="pause-title" focusBox onClose={markPauseSeen}>
             <span className="eyebrow"><Icon name="alert" /> 경기를 멈췄습니다</span>
             <h2 id="pause-title">{m.pause}</h2>
             {pairs.length > 1 && <p className="muted">추천 교체: {pairs.map(([out, sub]) => `${out.name} → ${sub.name}`).join(' · ')}</p>}
@@ -660,7 +675,7 @@ export default function MatchView({ S, act, match: m }: ViewProps & { match: Act
               <button className="btn" onClick={markPauseSeen} title="창을 닫고 전술·선수를 살펴봅니다. 경기는 멈춘 채로 있습니다">닫고 살펴보기</button>
               <button className={`btn ${fixShown ? '' : 'primary'}`} onClick={() => act('play')}>계속 진행</button>
             </div>
-          </div>
+          </ModalBox>
         </div>
       )}
       {/* 멈춘 순간에는 화면 가운데 창으로 알리고, 창을 닫은 뒤에는 이 띠가 남는다 */}

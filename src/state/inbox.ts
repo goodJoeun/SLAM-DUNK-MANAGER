@@ -164,7 +164,7 @@ export function buildMessages(
     // 날마다 그때까지 알아낸 내용을 모두 담은 보고서를 다시 보낸다 (가장 최근 것만 보면 된다)
     out.push({
       ...when, kind: 'scout', from: '코치진',
-      title: `상대 분석 보고서: ${sc.opponent} (${sc.days}/${reach}일)`,
+      title: `상대 분석 보고서: ${sc.opponent} (분석 ${sc.days}일${reach > sc.days ? ` · ${reach - sc.days}일 더 가능` : ''})`,
       summary: `${sc.label} · 그 경기 능력치 +${sc.bonus.toFixed(1)}`,
       scout: {
         opponent: sc.opponent, label: sc.label, days: sc.days, bonus: sc.bonus, hints: [], more: sc.days < reach,

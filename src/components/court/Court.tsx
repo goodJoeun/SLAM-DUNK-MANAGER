@@ -1,5 +1,5 @@
 // 하프 코트 위에 다섯 자리를 그린다. 순서 = 포지션 1~5 슬롯 (엔진의 코트 순서와 같다).
-import { POS, condClass } from '@/components/shared/ui';
+import { POS, condClass, pressable } from '@/components/shared/ui';
 
 export interface CourtPlayer {
   id: string;
@@ -31,7 +31,9 @@ export default function Court({ players, onPick }: { players: CourtPlayer[]; onP
             key={p.id}
             transform={`translate(${x} ${y})`}
             className={`${onPick ? 'pick' : ''} ${p.selected ? 'sel' : ''} ${p.out ? 'out' : ''}`}
-            onClick={onPick ? () => onPick(p.id) : undefined}
+            aria-label={onPick ? `${POS[i + 1]} ${p.name}` : undefined}
+            aria-pressed={onPick ? Boolean(p.selected) : undefined}
+            {...pressable(onPick ? () => onPick(p.id) : undefined)}
           >
             {p.energy != null && (
               <>

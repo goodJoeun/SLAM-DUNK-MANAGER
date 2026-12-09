@@ -1,6 +1,6 @@
 // 창(모달·아래에서 올라오는 시트)의 키보드 동선: 열려 있는 동안 Tab이 창 밖으로 나가지 않게 하고,
 // Esc로 닫고, 닫히면 창을 열기 전에 초점이 있던 곳(창을 연 버튼)으로 초점을 돌려준다.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 
 const FOCUSABLE = 'button:not(:disabled), [href], select:not(:disabled), input:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex="-1"])';
@@ -14,15 +14,18 @@ const stack: object[] = [];
 //   trap      false면 Tab을 가두지 않는다 (화면의 일부만 덮는 창: 경기 중 지시·교체 창)
 //   focusBox  true면 첫 버튼 대신 창 자체에 초점을 둔다 (첫 버튼이 바로 실행되면 곤란한 창)
 export function useDialog(ref: RefObject<HTMLElement | null>, onClose: () => void, { open = true, trap = true, focusBox = false }: { open?: boolean; trap?: boolean; focusBox?: boolean } = {}) {
-  // 창을 연 요소는 처음 그릴 때(창 안의 autoFocus가 초점을 가져가기 전에) 잡아 둔다
-  const [opener] = useState(() => (typeof document === 'undefined' ? null : document.activeElement as HTMLElement | null));
+  // 창을 연 요소는 열리는 순간의 첫 그리기 때(창 안의 autoFocus가 초점을 가져가기 전에) 잡아 둔다
+  const opener = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  if (open && !wasOpen.current && typeof document !== 'undefined') opener.current = document.activeElement as HTMLElement | null;
+  wasOpen.current = open;
   const close = useRef(onClose);
   close.current = onClose;
 
   useEffect(() => {
     if (!open) return;
     const box = ref.current;
-    const from = opener?.isConnected ? opener : document.activeElement as HTMLElement | null;
+    const from = opener.current?.isConnected ? opener.current : document.activeElement as HTMLElement | null;
     const token = {};
     stack.push(token);
     // 창 안에 초점이 없으면 먼저 눌러야 할 것(data-autofocus), 없으면 첫 버튼에 둔다

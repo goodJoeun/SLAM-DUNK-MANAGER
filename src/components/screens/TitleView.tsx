@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SLOTS } from '@/state/useGame';
 import type { Act, GameState } from '@/state/useGame';
 import { Crest, Icon, clubVars, usePhone } from '@/components/shared/ui';
+import { useDialog } from '@/components/shared/dialog';
 
 export default function TitleView({ S, act }: { S: GameState; act: Act }) {
   const phone = usePhone();
@@ -14,20 +15,16 @@ export default function TitleView({ S, act }: { S: GameState; act: Act }) {
   // 켜자마자 엔터로 바로 고를 수 있게 첫 메뉴에 초점을 둔다 (키보드가 없는 휴대폰에서는 두지 않는다)
   const firstRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (!phone) firstRef.current?.focus({ preventScroll: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // 세이브 칸 창은 Esc로도 닫는다
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+  // 세이브 칸 창은 Esc로도 닫는다. 휴대폰에서는 화면을 덮는 창이라 Tab을 안에 가둔다 (넓은 화면에서는 메뉴 아래에 펼쳐질 뿐이다)
+  const slotsBox = useRef<HTMLDivElement>(null);
+  useDialog(slotsBox, () => setOpen(false), { open, trap: phone });
 
   // 휴대폰에서는 버튼 설명을 한 줄로 짧게 쓴다
   const lastSub = !last ? ''
     : !phone ? `${last.slot}번 칸 · ${last.team} · ${last.when}`
       : last.done ? `${last.team} · 캠페인 종료`
         : `${last.team} · ${last.when.split(' · ')[0]}${last.when.includes('경기 진행 중') ? ' · 경기 중' : ''}`;
-  const newSub = !S.slot ? (phone ? '세이브 칸이 모두 찼습니다' : '세이브 칸이 모두 찼습니다 · 불러오기에서 칸을 지워야 합니다')
+  const newSub = !S.slot ? (phone ? '세이브 칸이 모두 찼습니다' : '세이브 칸이 모두 찼습니다 · 저장 목록에서 칸을 지워야 합니다')
     : !phone ? `학교를 골라 감독으로 부임합니다 · ${S.slot}번 칸에 저장`
       : last ? '' : '학교를 골라 감독으로 부임합니다';
 
@@ -54,16 +51,17 @@ export default function TitleView({ S, act }: { S: GameState; act: Act }) {
           </button>
           {saved > 0 && (
             <button className="cover-item" aria-expanded={open} onClick={() => setOpen(!open)}>
-              <b>불러오기</b>
-              {!phone && <span className="ci-sub">저장된 게임 {saved}개 · 세이브 칸 {SLOTS.length}개</span>}
+              {/* 불러오기만이 아니라 칸을 지우는 곳이기도 해서 '저장 목록'이라 부른다 */}
+              <b>저장 목록</b>
+              <span className="ci-sub">{phone ? `${saved}/${SLOTS.length}칸 사용` : `저장된 게임 ${saved}개 · 세이브 칸 ${SLOTS.length}개 · 불러오기와 지우기`}</span>
             </button>
           )}
           {open && saved > 0 && (
             // 넓은 화면에서는 메뉴 아래에 펼치고, 휴대폰에서는 아래에서 올라오는 창으로 띄운다
             <div className="cover-sheet" onClick={() => setOpen(false)}>
-              <div className="cover-slots" role="dialog" aria-label="세이브 칸" onClick={(e) => e.stopPropagation()}>
+              <div ref={slotsBox} className="cover-slots" role={phone ? 'dialog' : 'group'} aria-modal={phone ? true : undefined} aria-label="저장 목록" tabIndex={-1} onClick={(e) => e.stopPropagation()}>
                 <div className="cover-sheet-h m-only">
-                  <b>불러오기</b>
+                  <b>저장 목록</b>
                   <button className="btn ghost small" onClick={() => setOpen(false)}>닫기</button>
                 </div>
                 {SLOTS.map((n, i) => {

@@ -130,7 +130,7 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-      if ((e.target as HTMLElement | null)?.closest?.('input, select, textarea, button, a, summary, [role="dialog"], [role="alertdialog"]')) return;
+      if ((e.target as HTMLElement | null)?.closest?.('input, select, textarea, button, a, summary, [role="button"], [role="dialog"], [role="alertdialog"]')) return;
       e.preventDefault();
       onSpace.current();
     };
@@ -161,8 +161,9 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
     <>
       {!d.userMatch && !ceremony && (
         d.daysToNextMatch == null
-          ? <button className="btn ghost" data-tour="auto" onClick={() => act('auto')} title="올해 경기는 모두 끝났습니다. AI 코치가 학년이 끝나는 날까지 훈련을 맡습니다">졸업식까지 진행</button>
-          : <button className="btn ghost" data-tour="auto" onClick={() => act('auto')} title="AI 코치가 다음 경기일까지 훈련을 맡습니다">다음 경기까지</button>
+          ? <button className="btn ghost" data-tour="auto" onClick={() => (decision ? setClosed(null) : act('auto'))} title={decision ? '먼저 오늘의 결정을 내려야 합니다. 누르면 결정 창을 엽니다' : '올해 경기는 모두 끝났습니다. AI 코치가 학년이 끝나는 날까지 훈련을 맡습니다'}>졸업식까지 진행</button>
+          // 결정을 기다리는 사건이 있으면 넘어가지 않으므로, 조용히 무시하는 대신 결정 창을 다시 연다
+          : <button className="btn ghost" data-tour="auto" onClick={() => (decision ? setClosed(null) : act('auto'))} title={decision ? '먼저 오늘의 결정을 내려야 합니다. 누르면 결정 창을 엽니다' : 'AI 코치가 다음 경기일까지 훈련을 맡습니다. 감독이 결정할 일이 생기면 멈춥니다'}>다음 경기까지<span className="d-only"> · AI 훈련</span></button>
       )}
       {restAdvice && (
         <button className="btn rest-today" onClick={() => act('restDay')} title="정해 둔 훈련 메뉴는 그대로 두고 오늘 하루만 쉽니다">오늘은 휴식</button>

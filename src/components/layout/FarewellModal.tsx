@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import type { Farewell } from '@/game/types';
 import { farewellLead, farewellNext } from '@/state/inbox';
 import { Attr, PosBadge } from '@/components/shared/ui';
+import { useDialog } from '@/components/shared/dialog';
 
 export function FarewellList({ f }: { f: Farewell }) {
   return (
@@ -32,15 +33,12 @@ export function FarewellList({ f }: { f: Farewell }) {
 export default function FarewellModal({ f, onClose }: { f: Farewell; onClose: () => void }) {
   const ok = useRef<HTMLButtonElement>(null);
   useEffect(() => { ok.current?.focus({ preventScroll: true }); }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  const box = useRef<HTMLDivElement>(null);
+  useDialog(box, onClose);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal event-modal" role="dialog" aria-modal="true" aria-labelledby="farewell-title" onClick={(e) => e.stopPropagation()}>
+      <div ref={box} className="modal event-modal" role="dialog" aria-modal="true" aria-labelledby="farewell-title" tabIndex={-1} onClick={(e) => e.stopPropagation()}>
         <span className="eyebrow">{f.year}년차 · 시즌 종료</span>
         <h2 id="farewell-title">3학년의 마지막 경기</h2>
         <p style={{ margin: 0 }}>{farewellLead(f)}</p>

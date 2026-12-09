@@ -752,6 +752,16 @@ function finishCompetition(state: Career) {
 // 끝난 대회에서 내 팀이 전국 대회에 나갔는지(national), 전국에서 우승했는지(title).
 // 성적 문구의 끝이 '우승'인지로 세면 '현 예선 준우승'까지 전국 우승이 된다. 결과에 적어 둔 값을 쓰고,
 // 그 값이 없는 예전 저장은 문구의 정확한 형식으로 읽는다: 현 예선에서 끝난 성적에는 늘 '현 예선'이 들어가고, 전국 우승은 정확히 '대회 이름 우승'이다
+// 상대 분석 진행을 어디서나 같은 말로 적는다: '분석 1일 완료 · 2일 더 가능'
+// (전에는 화면마다 분모가 달랐다: 홈은 최대 일수, 훈련·소식은 이번 경기 전에 채울 수 있는 일수)
+export function prepProgress(prep: Pick<PrepInfo, 'days' | 'daysUntil'> & { reachDays?: number }): string {
+  const done = prep.days > 0 ? `분석 ${prep.days}일 완료` : '아직 분석 안 함';
+  if (prep.daysUntil === 0) return done;
+  const more = Math.max(0, (prep.reachDays ?? PREPARATION.maxDays) - prep.days);
+  if (more > 0) return `${done} · ${more}일 더 가능`;
+  return prep.days >= PREPARATION.maxDays ? `${done} · 준비 끝` : `${done} · 더 분석할 날 없음`;
+}
+
 export function finishFlags(r: CompetitionResult): { national: boolean; title: boolean } {
   const text = r.userFinish ?? '';
   return {
