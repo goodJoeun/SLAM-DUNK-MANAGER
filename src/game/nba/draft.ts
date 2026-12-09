@@ -75,12 +75,25 @@ function rollPlayer(rng: Rng, spec: ProspectSpec): BasePlayer {
 }
 
 // 스카우팅: 구단마다 전성기 예상치가 다르다. scoutError가 작을수록 실제 peak에 가깝게 본다.
-// AI 구단은 실제 지명 순위를 조금 참고한다: 역사에서 높게 뽑힌 선수는 이 세계에서도 대체로 높게 평가된다 (보위가 조던 앞에 뽑힐 수 있다)
+// 구단이 보는 것은 실제 전성기가 아니라 기대치(ceiling)다. 실제 지명 순위도 조금 참고한다: 역사에서 높게 뽑힌 선수는 이 세계에서도 대체로 높게 평가된다 (보위가 조던 앞에 뽑힐 수 있다)
 export const SCOUT = { aiError: 6, userError: 9, perScoutDay: 2, minError: 2, realPickPull: 0.35 };
+
+// 이 세계에서의 전성기. 실존 선수는 역사와 비슷하게(±jitter) 크고, 기대에 못 미쳤던 선수는 기대만큼 클 수도 있다.
+//   부상 탓(injury): 전성기는 기대치 그대로, 대신 잘 다친다(fragile). 실제로 못 크는지는 이 세계의 부상이 정한다
+//   그 밖(other):    reach 확률로 기대치까지, 아니면 실제 전성기와 기대치 사이 어딘가 (실제 쪽에 가깝게)
+export const PEAK = { jitter: 2, reach: 0.3, fragile: 2.5 };
+export function rollPeak(rng: Rng, spec: ProspectSpec): { peak: number; fragile?: number } {
+  const ceiling = Math.max(spec.peak, spec.ceiling ?? spec.peak);
+  const noise = rng.gauss(0, PEAK.jitter);
+  if (ceiling === spec.peak) return { peak: Math.round(clamp(spec.peak + noise, 30, 99)) };
+  if (spec.shortfall === 'injury') return { peak: Math.round(clamp(ceiling + noise, 30, 99)), fragile: PEAK.fragile };
+  const t = rng.chance(PEAK.reach) ? 1 : rng.next() ** 2;
+  return { peak: Math.round(clamp(spec.peak + (ceiling - spec.peak) * t + noise, 30, 99)) };
+}
 
 function seenPeak(rng: Rng, spec: ProspectSpec, error: number, classSize: number) {
   const byPick = spec.real ? 90 - (30 * (spec.real.pick - 1)) / Math.max(1, classSize - 1) : spec.level; // 1순위 90 … 마지막 순위 60
-  const belief = spec.peak * (1 - SCOUT.realPickPull) + byPick * SCOUT.realPickPull;
+  const belief = Math.max(spec.peak, spec.ceiling ?? 0) * (1 - SCOUT.realPickPull) + byPick * SCOUT.realPickPull;
   return Math.round(clamp(rng.gauss(belief, error), 30, 99));
 }
 

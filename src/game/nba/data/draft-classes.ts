@@ -13,7 +13,7 @@ export const DRAFT_CLASSES: Record<number, DraftClass> = {
     prospects: [
       // 수치는 임시값
       p('olajuwon-hakeem-1984', '하킴 올라주원', 'Hakeem Olajuwon', 5, 21, 74, 95, 30, 1, 'HOU'),
-      p('bowie-sam-1984', '샘 보위', 'Sam Bowie', 5, 23, 66, 72, 27, 2, 'POR'),
+      { ...p('bowie-sam-1984', '샘 보위', 'Sam Bowie', 5, 23, 66, 72, 27, 2, 'POR'), ceiling: 86, shortfall: 'injury' },
       p('jordan-michael-1984', '마이클 조던', 'Michael Jordan', 2, 21, 82, 99, 27, 3, 'CHI'),
       p('perkins-sam-1984', '샘 퍼킨스', 'Sam Perkins', 4, 23, 68, 77, 28, 4, 'DAL'),
       p('barkley-charles-1984', '찰스 바클리', 'Charles Barkley', 4, 21, 72, 94, 27, 5, 'PHI'),

@@ -3,7 +3,7 @@
 import { makeRng } from '../../src/game/rng.ts';
 import { franchisesIn } from '../../src/game/nba/data/franchises.ts';
 import { DRAFT_CLASSES } from '../../src/game/nba/data/draft-classes.ts';
-import { advanceDraft, draftDone, draftOrder, onTheClock, openDraft, userSelect } from '../../src/game/nba/draft.ts';
+import { rollPeak, advanceDraft, draftDone, draftOrder, onTheClock, openDraft, userSelect } from '../../src/game/nba/draft.ts';
 import type { DraftClass, StandingLine } from '../../src/game/nba/types.ts';
 
 let failed = 0;
@@ -60,5 +60,19 @@ check(new Set(state.picks.map((x) => x.prospectId)).size === 46, '같은 선수�
 const firstFive = state.picks.slice(0, 5).map((x) => Number(x.prospectId.slice(1)));
 console.log(`     상위 5지명의 실제 순위: ${firstFive.map((i) => i + 1).join(', ')}`);
 check(Math.max(...firstFive) < 15, '상위 지명은 대체로 좋은 선수');
+
+// 전성기: 역사와 비슷하게, 기대에 못 미쳤던 선수는 기대만큼 클 수도 있다
+const jordan = base.find((x) => x.id.startsWith('jordan'))!;
+const bowie = base.find((x) => x.id.startsWith('bowie'))!;
+const bust = { ...bowie, shortfall: 'other' as const };
+const roll = (spec: typeof jordan) => Array.from({ length: 4000 }, (_, i) => rollPeak(makeRng(i + 1), spec));
+const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+const j = roll(jordan).map((x) => x.peak);
+check(Math.abs(mean(j) - jordan.peak) < 1.5 && Math.min(...j) >= jordan.peak - 9, `조던의 전성기는 역사와 비슷하다 (평균 ${mean(j).toFixed(1)}, 최저 ${Math.min(...j)})`);
+const b = roll(bowie);
+check(Math.abs(mean(b.map((x) => x.peak)) - 86) < 1 && b.every((x) => (x.fragile ?? 1) > 1), '부상으로 못 큰 선수: 전성기는 기대치, 대신 잘 다친다');
+const o = roll(bust).map((x) => x.peak);
+const reached = o.filter((x) => x >= 84).length / o.length;
+check(reached > 0.25 && reached < 0.5 && mean(o) > 74 && mean(o) < 82, `그 밖의 이유로 못 큰 선수: 기대만큼 크는 비율 ${(100 * reached).toFixed(0)}%, 평균 ${mean(o).toFixed(1)} (실제 72, 기대 86)`);
 
 process.exit(failed ? 1 : 0);

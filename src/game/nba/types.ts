@@ -37,6 +37,7 @@ export interface NbaPlayer extends Omit<Player, 'year' | 'joined'> {
   exp: number; // NBA 경력(년). 0 = 신인
   // 성장 곡선: peak까지 오르고 declineAge부터 내려간다. 실제 선수는 데이터에서, 생성 선수는 무작위로
   curve: { peak: number; peakAge: number; declineAge: number };
+  fragile?: number; // 부상 위험 배율 (1이 보통). 부상으로 기대에 못 미친 실존 선수는 높다
   draft?: { year: number; round: number; pick: number; teamId: string }; // 이 세계에서 실제로 뽑힌 자리
   realId?: string; // 실존 선수의 데이터 id (초상화·실제 기록 비교용)
   contract?: Contract; // 3단계부터. 없으면 구단에 묶여 있다고 본다
@@ -54,6 +55,12 @@ export interface ProspectSpec {
   age: number; // 드래프트 때 나이
   level: number; // 신인 때 종합 능력치 수준
   peak: number; // 전성기 수준 (실제 커리어에서 환산)
+  // 드래프트 당시의 기대치. 실제 전성기가 여기에 못 미친 선수(기대만큼 크지 못한 선수)에게만 적는다.
+  // 이 세계에서는 기대만큼 클 수도 있다 (draft.ts rollPeak). 없으면 peak와 같다고 본다
+  ceiling?: number;
+  // 기대에 못 미친 까닭. injury: 부상 (그렉 오든). 전성기는 ceiling으로 두고 대신 잘 다친다: 건강하게 관리하면 기대만큼 큰다
+  //                    other: 그 밖 (기량·적응). 새 게임 때 peak와 ceiling 사이에서 정해진다
+  shortfall?: 'injury' | 'other';
   peakAge: number;
   declineAge: number;
   consistency: number;
@@ -131,5 +138,5 @@ export interface NbaCareer {
   draft?: DraftState;
   pickOwners?: Record<string, string>; // `${year}-${round}-${originalTeamId}` -> 지금 가진 구단 (트레이드 단계부터)
   history: { season: number; standings: StandingLine[]; champion: string }[];
-  developmentMode: 'history' | 'varied'; // 실존 선수의 전성기를 역사대로 둘지, 흔들지
+  lastSeason: number; // 마지막 시즌 (2026 = 2026-27). 이 시즌의 파이널이 끝나면 게임이 끝난다
 }
