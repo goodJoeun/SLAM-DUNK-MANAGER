@@ -757,16 +757,16 @@ table.data tr.picked { background: color-mix(in srgb, var(--club) 10%, transpare
 .cover-slots .slot { --panel: #17171c; --line: #33333c; --muted: #a9a9b4; color: #fff; }
 .cover-slots .slot.empty { cursor: default; opacity: 0.7; }
 .cover-foot { font-size: 11.5px; color: rgb(255 255 255 / 0.55); }
-/* 저장 목록: 다른 기기로 옮기기 */
-.slot-transfer { display: flex; align-items: center; gap: 10px; padding: 6px 2px 0; font-size: 12px; color: #a9a9b4; }
-.slot-transfer .btn { flex: none; color: #fff; }
-.slot-transfer b { color: #fff; font-weight: 600; }
-.move-step { margin: 4px 2px 0; font-size: 12.5px; color: #c9c9d2; }
-.move-step b { color: #fff; margin-right: 6px; }
-.move-empty { margin: 0 2px; font-size: 12px; color: #a9a9b4; }
+/* 표지: 이어하기의 두 갈래 (이 기기에서 / 파일로) */
+.cover-subs { display: grid; gap: 6px; margin: -2px 0 4px 22px; }
+.cover-item.sub { padding: 7px 14px 7px 16px; border-left-width: 5px; border-left-color: #ffd23c; }
+.cover-item.sub b { font-size: 17px; }
+.cover-item.sub:disabled { cursor: progress; opacity: 0.7; }
+/* 저장 목록: 다른 기기로 옮기는 법 */
+.slot-hint { margin: 2px 2px 0; font-size: 12px; color: #a9a9b4; }
+.slot-hint b { color: #fff; font-weight: 600; margin-right: 4px; }
 .slot-notice { margin: 0; padding: 6px 10px; border-radius: 7px; font-size: 12.5px; color: #fff; background: rgb(60 140 90 / 0.35); }
-.slot-notice.bad { background: rgb(190 60 60 / 0.4); }
-@media (max-width: 640px) { .slot-transfer { flex-direction: column; align-items: stretch; } }
+.slot-notice.bad { background: rgb(190 60 60 / 0.92); }
 @media (max-width: 700px) {
   .cover-item b { font-size: 20px; }
 }
@@ -973,6 +973,12 @@ button, select, summary, label, [role="tab"], tr.click, li.click, .bench-row, .m
   .cover-item:hover span, .cover-item:focus-visible span { color: rgb(255 255 255 / 0.92); }
   .cover-item:focus-visible { outline: 2px solid #ffd23c; outline-offset: 2px; }
   .cover-item:active { transform: scale(0.98); }
+  /* 휴대폰: 두 갈래를 이어하기 아래 한 줄에 나란히 놓는다 */
+  .cover-subs { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+  .cover-subs > .cover-item { flex: 1 1 0; min-width: 0; }
+  .cover-subs > .slot-notice { flex-basis: 100%; }
+  .cover-item.sub { min-height: 50px; border: 1px solid rgb(255 210 60 / 0.5); }
+  .cover-item.sub b { font-size: 16px; }
 }
 
 /* 표지: 세로 화면. 그림을 감독 쪽으로 잘라 위를 채우고, 제목과 버튼은 엄지가 닿는 아래쪽에 모은다 */
@@ -1003,7 +1009,7 @@ button, select, summary, label, [role="tab"], tr.click, li.click, .bench-row, .m
   }
   .ct-sub { padding-left: 0.3em; font-size: clamp(12px, 3.7vw, 17px); font-weight: 700; line-height: 1.1; letter-spacing: 0.3em; color: rgb(255 255 255 / 0.92); white-space: nowrap; }
   .cover-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: end; align-self: center; width: min(100%, 470px); }
-  .cover-item.main { grid-column: 1 / -1; }
+  .cover-item.main, .cover-item.cont { grid-column: 1 / -1; }
   .cover-foot { text-align: center; font-size: 12px; color: rgb(255 255 255 / 0.62); }
 }
 
@@ -1014,6 +1020,7 @@ button, select, summary, label, [role="tab"], tr.click, li.click, .bench-row, .m
   .cover-item { flex: 1 1 0; min-width: 0; min-height: 62px; max-width: 190px; }
   .cover-item.main { flex: 1.7 1 0; min-height: 62px; max-width: 380px; padding-block: 6px; }
   .cover-item.main b { font-size: 21px; }
+  .cover-subs { flex: 2 1 0; flex-wrap: nowrap; max-width: 380px; }
   .cover-foot { display: none; }
 }
 

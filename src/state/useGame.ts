@@ -469,8 +469,10 @@ const actions = {
     S.match = saved ? restoreMatch(career, saved) : null;
     writeJson(SLOT_KEY, slot);
   },
-  // 다른 기기에서 내보낸 게임을 빈 칸에 넣는다. 결과를 done으로 알려 준다: 넣은 칸 번호, 빈 칸이 없으면 0, 브라우저 저장소가 가득 찼으면 -1
-  importSave({ S }: Ctx, bundle: SaveBundle, done: (slot: number) => void) {
+  // 다른 기기에서 내보낸 게임을 빈 칸에 넣고 바로 이어 한다 (표지의 "이어하기 → 파일로 이어하기").
+  // 결과를 done으로 알려 준다: 넣은 칸 번호, 빈 칸이 없으면 0, 브라우저 저장소가 가득 찼으면 -1
+  importSave(ctx: Ctx, bundle: SaveBundle, done: (slot: number) => void): void {
+    const { S } = ctx;
     if (S.career) return;
     const slot = firstEmpty(readSlots());
     if (!slot) { done(0); return; }
@@ -482,6 +484,7 @@ const actions = {
     S.lastSlot = slot;
     writeJson(SLOT_KEY, slot);
     done(slot);
+    actions.load(ctx, slot);
   },
   // 새 게임이 들어갈 빈 칸을 고른다
   pickSlot({ S }: Ctx, slot: number) { if (!S.career && SLOTS.includes(slot) && !slotInfo(slot)) S.slot = slot; },
