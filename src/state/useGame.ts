@@ -171,6 +171,14 @@ function slotInfo(slot: number): SlotInfo | null {
   return { slot, team: c.teams[c.userTeamId].name, when: d ? `${d.year}년차 ${d.day}일째 · ${d.phase}${inMatch}` : '캠페인 종료', done: !d };
 }
 const readSlots = () => SLOTS.map(slotInfo);
+
+// 다른 기기로 옮길 세이브 칸 하나의 데이터 (파일로 바꾸는 일은 src/state/transfer.ts)
+export interface SaveBundle { app: 'slam-dunk-manager'; v: 1; exportedAt: string; career: Career; inbox: Message[]; match: MatchSave | null }
+export function bundleOf(slot: number): SaveBundle | null {
+  const career = readJson<Career | null>(saveKey(slot), null);
+  if (!career?.teams?.[career.userTeamId]) return null;
+  return { app: 'slam-dunk-manager', v: 1, exportedAt: new Date().toISOString(), career, inbox: readJson<Message[]>(inboxKey(slot), []), match: readJson<MatchSave | null>(matchKey(slot), null) };
+}
 const firstEmpty = (slots: (SlotInfo | null)[]) => SLOTS.find((n, i) => !slots[i]) ?? 0;
 // 이어하기가 열 칸: 마지막으로 하던 칸, 비었으면 게임이 있는 첫 칸
 const lastOf = (slots: (SlotInfo | null)[], prefer: number) => (slots[prefer - 1] ? prefer : slots.find(Boolean)?.slot ?? 0);
@@ -460,6 +468,20 @@ const actions = {
     const saved = savedMatchFor(slot, career);
     S.match = saved ? restoreMatch(career, saved) : null;
     writeJson(SLOT_KEY, slot);
+  },
+  // 다른 기기에서 내보낸 게임을 빈 칸에 넣는다. 결과를 done으로 알려 준다: 넣은 칸 번호, 빈 칸이 없으면 0, 브라우저 저장소가 가득 찼으면 -1
+  importSave({ S }: Ctx, bundle: SaveBundle, done: (slot: number) => void) {
+    if (S.career) return;
+    const slot = firstEmpty(readSlots());
+    if (!slot) { done(0); return; }
+    if (!writeJson(saveKey(slot), bundle.career)) { removeKey(saveKey(slot)); done(-1); return; }
+    writeJson(inboxKey(slot), bundle.inbox);
+    if (bundle.match) writeJson(matchKey(slot), bundle.match); else removeKey(matchKey(slot));
+    S.slots = readSlots();
+    S.slot = firstEmpty(S.slots);
+    S.lastSlot = slot;
+    writeJson(SLOT_KEY, slot);
+    done(slot);
   },
   // 새 게임이 들어갈 빈 칸을 고른다
   pickSlot({ S }: Ctx, slot: number) { if (!S.career && SLOTS.includes(slot) && !slotInfo(slot)) S.slot = slot; },
