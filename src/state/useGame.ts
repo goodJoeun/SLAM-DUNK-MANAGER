@@ -5,13 +5,13 @@
 // 입력을 처리할 때마다 다시 그리도록 알린다.
 import { useEffect, useReducer, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { createCareer, hireCoach, releaseCoach, today, playDay, playableSchoolIds, prepareUserMatch, toggleRecruitTarget } from '@/game/career/season';
+import { careerRecord, createCareer, hireCoach, releaseCoach, today, playDay, playableSchoolIds, prepareUserMatch, toggleRecruitTarget } from '@/game/career/season';
 import { setLineup, upgradeCareer } from '@/game/team/school';
 import { meetPlayer, resolveEvent } from '@/game/team/people';
 import type { DayDecision } from '@/game/career/season';
 import { INTENSITY, PROGRAMS } from '@/game/team/school';
 import type {
-  Career, DayReport, MeetKey, Defense, Farewell, Focus, GrowthEvent, InjuryEvent, IntensityKey, NameStyle, PlayerRole, PrepInfo, ProgramKey, Tactics,
+  Career, CareerRecord, DayReport, MeetKey, Defense, Farewell, Focus, GrowthEvent, InjuryEvent, IntensityKey, NameStyle, PlayerRole, PrepInfo, ProgramKey, Tactics,
 } from '@/game/types';
 import { callsOf, recording, replay } from '@/game/match/replay';
 import { TALKS } from '@/game/match/talk';
@@ -28,6 +28,8 @@ const INBOX_KEY = 'hoops-manager-inbox-v1';
 const PORTRAIT_KEY = 'hoops-manager-portraits-v1'; // 선수 이름 -> 사용자가 올린 이미지 (게임을 새로 시작해도 남는다)
 const PREFS_KEY = 'hoops-manager-match-prefs-v1'; // 경기 속도·자동 정지·중계 보기 설정
 const SLOT_KEY = 'hoops-manager-slot-v1'; // 마지막으로 하던 세이브 칸
+const HISTORY_KEY = 'hoops-manager-history-v1'; // 감독 이력: 끝난 커리어마다 한 줄 (세이브 칸을 지우거나 새로 시작해도 남는다)
+const HISTORY_MAX = 50;
 const MATCH_KEY = 'hoops-manager-match-v1'; // 직접 지휘하던 경기 (끝나기 전에 창이 닫혀도 이어 할 수 있게)
 const INBOX_LIMIT = 80;
 
@@ -55,6 +57,7 @@ export interface GameState {
   career: Career | null;
   slot: number; // 지금 쓰는 세이브 칸. 게임을 고르는 화면에서는 새 게임이 들어갈 빈 칸 (없으면 0)
   slots: (SlotInfo | null)[]; // 게임을 고르는 화면에 보여 줄 칸별 요약
+  history: CareerRecord[]; // 감독 이력 (최근 것이 앞)
   stage: 'title' | 'new'; // 게임 밖에서 보는 화면: 표지 또는 학교 선택
   lastSlot: number; // 표지의 "이어하기"가 여는 칸 (없으면 0)
   screen: ScreenKey;
@@ -99,8 +102,20 @@ function removeKey(key: string) {
   try { localStorage.removeItem(key); } catch { /* 저장 실패는 무시한다 */ }
 }
 
+// 끝난 커리어를 감독 이력에 한 번 적는다 (임기를 마친 날·경질된 날, 또는 그 전에 끝난 게임을 처음 불러올 때)
+function noteHistory(S: GameState) {
+  const c = S.career;
+  if (!c?.finished || c.recorded) return;
+  const rec = careerRecord(c);
+  const history = [rec, ...S.history].slice(0, HISTORY_MAX);
+  if (!writeJson(HISTORY_KEY, history)) return;
+  S.history = history;
+  c.recorded = rec.id;
+}
+
 function save(S: GameState) {
   if (!S.career || !S.slot) return;
+  noteHistory(S);
   const ok = writeJson(saveKey(S.slot), S.career);
   // 소식은 게임보다 덜 중요하다: 소식만 못 썼으면 오래된 소식을 덜어 내고 다시 써 본다
   const inbox = writeJson(inboxKey(S.slot), S.inbox) || writeJson(inboxKey(S.slot), S.inbox.slice(0, 20));
@@ -216,6 +231,7 @@ const initialState = (): GameState => {
     lastSlot: lastOf(slots, SLOTS.includes(last) ? last : 1),
     slot: firstEmpty(slots),
     slots,
+    history: readJson<CareerRecord[]>(HISTORY_KEY, []),
     screen: 'home',
     startSeed: randomSeed(),
     startPrefecture: null,
@@ -490,6 +506,7 @@ const actions = {
     const saved = savedMatchFor(slot, career);
     S.match = saved ? restoreMatch(career, saved) : null;
     writeJson(SLOT_KEY, slot);
+    if (career.finished && !career.recorded) save(S); // 이 기능 전에 끝난 커리어도 감독 이력에 넣는다
   },
   // 다른 기기에서 내보낸 게임을 빈 칸에 넣고 바로 이어 한다 (표지의 "이어하기 → 파일로 이어하기").
   // 결과를 done으로 알려 준다: 넣은 칸 번호, 빈 칸이 없으면 0, 브라우저 저장소가 가득 찼으면 -1

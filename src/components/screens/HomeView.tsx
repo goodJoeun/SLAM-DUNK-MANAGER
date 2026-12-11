@@ -12,6 +12,7 @@ import {
 import { scoutReport } from '@/game/coach/scouting';
 import { PROMISE, describeEvent, josa, moraleLabel, teamMorale } from '@/game/team/people';
 import type { ViewProps } from '@/components/shared/ui';
+import { HistoryCard, rankHistory } from '@/components/shared/History';
 
 const STAGE_SHORT: Record<string, string> = { group: '조별 리그', finalLeague: '결승 리그', playoff: '플레이오프', knockout: '토너먼트', national: '전국 대회', done: '종료' };
 
@@ -307,6 +308,17 @@ function EndView({ S, act }: ViewProps) {
           </tbody>
         </table></div>
       </Panel>
+      {S.history.length > 0 && (() => {
+        const ranked = rankHistory(S.history);
+        const at = ranked.findIndex((r) => r.id === c.recorded);
+        const shown = ranked.slice(0, 5);
+        if (at >= 5) shown.push(ranked[at]);
+        return (
+          <Panel title="감독 이력" action={<span className="hint">{at >= 0 ? `역대 커리어 ${ranked.length}번 중 ${at + 1}위` : `역대 커리어 ${ranked.length}번`} · 표지의 '감독 이력'에서 언제든 봅니다</span>}>
+            <div className="history-list">{shown.map((r) => <HistoryCard key={r.id} r={r} rank={ranked.indexOf(r) + 1} mine={r.id === c.recorded} />)}</div>
+          </Panel>
+        );
+      })()}
       <Panel title="졸업생 명부" flush action={<span className="hint">기록은 내 임기 중 공식전</span>}>
         {alumni.length ? <AlumniTable list={alumni} /> : <p className="empty">졸업생 기록이 없습니다 (졸업생 명부가 생기기 전의 저장입니다).</p>}
       </Panel>

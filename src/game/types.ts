@@ -436,6 +436,8 @@ export interface Career {
   awards?: Award[]; // 역대 대회 시상 (이 기능 전의 대회에는 없다)
   meetings?: Meeting1on1[]; // 감독과 선수의 면담 (최근 것만, people.ts MEET)
   promises?: CoachPromise[]; // 사건에서 감독이 한 약속 (people.ts PROMISE)
+  startPrestige?: number; // 부임할 때 우리 학교 수준 (예전 저장에는 없다)
+  recorded?: string; // 감독 이력에 적은 이 커리어의 줄 id (세이브와 따로 남는 기록. useGame.ts HISTORY_KEY)
   eventHistory?: { key: EventKey; year: number }[]; // 최근에 생긴 사건 (같은 사건이 잇따라 나오지 않게, 해마다 한 번인 사건을 거르게)
   gameLog?: Record<string, GameLine[]>; // 우리 선수별 경기 기록 (재학 중인 선수만 남긴다)
   trend?: Record<string, TrendPoint[]>; // 우리 선수별 종합 능력치 변화
@@ -451,6 +453,26 @@ export interface FarewellLine {
   best?: { pts: number; opponent: string; year: number }; // 가장 많이 득점한 공식전
 }
 // 우리 학교와 한 학교의 맞대결 전적. 다른 현 학교는 해가 바뀌면 명단에서 사라지므로 이름을 함께 적는다
+// 감독 이력 한 줄: 커리어가 끝날 때(임기를 마치거나 경질) 세이브와 따로 남긴다 (season.ts careerRecord)
+export interface CareerRecord {
+  id: string;
+  endedAt: string; // 끝낸 날 (ISO)
+  team: string;
+  prefecture: string;
+  original: boolean; // 원작 데이터로 한 커리어
+  term: number; // 임기 (년)
+  served: number; // 실제로 맡은 해
+  fired: boolean;
+  titles: number; nationals: number; prefTitles: number;
+  trophies: string[]; // '3년차 인터하이 우승'
+  best: string; // 가장 좋았던 대회 성적
+  prestige: [number | null, number]; // 부임할 때 → 끝날 때 학교 수준
+  trust: number;
+  grown?: { name: string; from: number; to: number }; // 가장 크게 키운 선수 (내 임기 중 입학)
+  star?: { name: string; ovr: number }; // 졸업 때 가장 강했던 선수
+  mvps: number; awards: number; // 우리 선수가 받은 대회 MVP와 상 전체
+}
+
 // 감독과 선수의 면담 한 번
 export type MeetKey = 'praise' | 'expect' | 'warn';
 export interface Meeting1on1 { id: string; name: string; year: number; day: number; kind: MeetKey; text: string }

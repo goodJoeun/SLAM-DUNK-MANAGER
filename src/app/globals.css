@@ -1110,3 +1110,10 @@ button, select, summary, label, [role="tab"], tr.click, li.click, .bench-row, .m
 /* 대회 시상 */
 .lines.awards li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; justify-content: flex-start; }
 .lines.awards li.ours { background: color-mix(in srgb, var(--gold) 10%, transparent); border-radius: 6px; padding-inline: 6px; }
+
+/* 감독 이력 */
+.slot.history { align-items: flex-start; }
+.slot.history .slot-body span { white-space: normal; }
+.history-list { display: grid; gap: 6px; }
+.history-list .slot { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.history-list .slot.mine { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 8%, transparent); }

@@ -33,7 +33,7 @@ import type { TacticPick } from '../team/people.ts';
 import type { Rng } from '../rng.ts';
 import type { Game } from '../match/engine.ts';
 import type {
-  Award, AwardKind, BoardRow, BoxTeam, CalendarDay, Career, Competition, CompetitionKey, CompetitionResult, DatasetKey, DayReport, DayType, Format, Group,
+  Award, AwardKind, CareerRecord, BoardRow, BoxTeam, CalendarDay, Career, Competition, CompetitionKey, CompetitionResult, DatasetKey, DayReport, DayType, Format, Group,
   Farewell, FarewellLine, GameLine, Meeting, IntensityKey, Leader, LeaderKey, Match, NameStyle, Player, PrepInfo, DrawInfo, ProgramKey, Round, SeasonStat, Stage, Team, Today, TrainingChoice, UserMatchInfo, Prospect, YearReview, YearSummary,
 } from '../types.ts';
 
@@ -165,6 +165,7 @@ export function createCareer({ seed = 1, userTeamIndex = 0, dataset = null, name
     state.regionIds.push(team.id);
   }
   state.userTeamId = state.regionIds[userTeamIndex];
+  state.startPrestige = state.teams[state.userTeamId].prestige;
   startSeason(state);
   return state;
 }
@@ -830,6 +831,34 @@ export function finishFlags(r: CompetitionResult): { national: boolean; title: b
   return {
     national: r.national ?? (text !== '' && !text.includes('현 예선')),
     title: r.title ?? text === `${r.name} 우승`,
+  };
+}
+
+// 감독 이력 한 줄 (커리어가 끝난 뒤에 부른다)
+export function careerRecord(state: Career): CareerRecord {
+  const team = state.teams[state.userTeamId];
+  const flags = state.results.map(finishFlags);
+  const rank = (i: number) => (flags[i].title ? 3 : flags[i].national ? 2 : state.results[i].prefChampion === team.name ? 1 : 0);
+  const bestAt = state.results.reduce((b, _, i) => (b < 0 || rank(i) > rank(b) ? i : b), -1);
+  const alumni = state.alumni ?? [];
+  const grown = alumni.filter((a) => a.from?.joined).reduce<typeof alumni[number] | null>((t, a) => (!t || a.ovr - a.from!.ovr > t.ovr - t.from!.ovr ? a : t), null);
+  const star = alumni.reduce<typeof alumni[number] | null>((t, a) => (!t || a.ovr > t.ovr ? a : t), null);
+  const ours = (state.awards ?? []).filter((a) => a.teamId === state.userTeamId);
+  return {
+    id: `${Date.now().toString(36)}-${state.seed}`,
+    endedAt: new Date().toISOString(),
+    team: team.name, prefecture: state.prefecture, original: Boolean(state.dataset),
+    term: campaignYears(state), served: state.fired ?? Math.min(state.year, campaignYears(state)), fired: Boolean(state.fired),
+    titles: flags.filter((f) => f.title).length,
+    nationals: flags.filter((f) => f.national).length,
+    prefTitles: state.results.filter((r) => r.prefChampion === team.name).length,
+    trophies: state.results.filter((_, i) => flags[i].title).map((r) => `${r.year}년차 ${r.name} 우승`),
+    best: bestAt >= 0 ? `${state.results[bestAt].year}년차 ${state.results[bestAt].userFinish}` : '-',
+    prestige: [state.startPrestige ?? null, team.prestige],
+    trust: state.trust ?? 50,
+    grown: grown && grown.ovr > grown.from!.ovr ? { name: grown.name, from: grown.from!.ovr, to: grown.ovr } : undefined,
+    star: star ? { name: star.name, ovr: star.ovr } : undefined,
+    mvps: ours.filter((a) => a.kind === 'mvp').length, awards: ours.length,
   };
 }
 

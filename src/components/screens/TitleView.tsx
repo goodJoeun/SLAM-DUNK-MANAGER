@@ -10,12 +10,17 @@ import type { Act, GameState } from '@/state/useGame';
 import { Crest, Icon, clubVars, usePhone } from '@/components/shared/ui';
 import { useDialog } from '@/components/shared/dialog';
 import FeedbackModal from '@/components/layout/FeedbackModal';
+import { HistoryCard, historyTotals, rankHistory } from '@/components/shared/History';
 
 export default function TitleView({ S, act }: { S: GameState; act: Act }) {
   const phone = usePhone();
   const last = S.lastSlot ? S.slots[S.lastSlot - 1] : null;
   const saved = S.slots.filter(Boolean).length;
   const [open, setOpen] = useState(false); // 저장 목록
+  const [past, setPast] = useState(false); // 감독 이력
+  const pastBox = useRef<HTMLDivElement>(null);
+  useDialog(pastBox, () => setPast(false), { open: past, trap: phone });
+  const totals = historyTotals(S.history);
   const [cont, setCont] = useState(false); // 이어하기의 두 갈래
   const [feedback, setFeedback] = useState(false); // 의견·버그 보내기 창
   // 켜자마자 엔터로 바로 고를 수 있게 첫 메뉴에 초점을 둔다 (키보드가 없는 휴대폰에서는 두지 않는다)
@@ -120,11 +125,29 @@ export default function TitleView({ S, act }: { S: GameState; act: Act }) {
           </button>
           {!last && contMenu}
           {saved > 0 && (
-            <button className="cover-item" aria-expanded={open} onClick={() => { setOpen(!open); setCont(false); }}>
+            <button className="cover-item" aria-expanded={open} onClick={() => { setOpen(!open); setCont(false); setPast(false); }}>
               {/* 불러오기만이 아니라 칸을 지우고 내보내는 곳이기도 해서 '저장 목록'이라 부른다 */}
               <b>저장 목록</b>
               <span className="ci-sub">{phone ? `${saved}/${SLOTS.length}칸 사용 · 내보내기` : `저장된 게임 ${saved}개 · 세이브 칸 ${SLOTS.length}개 · 불러오기·지우기·내보내기`}</span>
             </button>
+          )}
+          {S.history.length > 0 && (
+            <button className="cover-item" aria-expanded={past} onClick={() => { setPast(!past); setOpen(false); setCont(false); }}>
+              <b>감독 이력</b>
+              <span className="ci-sub">커리어 {totals.careers}번 · 전국 우승 {totals.titles}번{totals.fired ? ` · 경질 ${totals.fired}번` : ''}</span>
+            </button>
+          )}
+          {past && S.history.length > 0 && (
+            <div className="cover-sheet" onClick={() => setPast(false)}>
+              <div ref={pastBox} className="cover-slots" role={phone ? 'dialog' : 'group'} aria-modal={phone ? true : undefined} aria-label="감독 이력" tabIndex={-1} onClick={(e) => e.stopPropagation()}>
+                <div className="cover-sheet-h m-only">
+                  <b>감독 이력</b>
+                  <button className="btn ghost small" onClick={() => setPast(false)}>닫기</button>
+                </div>
+                {rankHistory(S.history).map((r, i) => <HistoryCard key={r.id} r={r} rank={i + 1} />)}
+                <p className="slot-hint"><b>끝난 커리어</b>임기를 마치거나 경질되면 여기에 남습니다. 세이브 칸을 지우거나 새로 시작해도 지워지지 않습니다. 순위는 전국 우승 → 전국 진출 → 현 예선 1위 순입니다.</p>
+              </div>
+            </div>
           )}
           {open && saved > 0 && (
             // 넓은 화면에서는 메뉴 아래에 펼치고, 휴대폰에서는 아래에서 올라오는 창으로 띄운다
