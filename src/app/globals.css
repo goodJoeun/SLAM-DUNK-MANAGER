@@ -1101,4 +1101,4 @@ button, select, summary, label, [role="tab"], tr.click, li.click, .bench-row, .m
 
 /* 하프타임 한마디 */
 .break-panel .talk { display: grid; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--gold) 8%, var(--panel-2)); }
-.break-panel .talk-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.break-panel .talk-opts, .talk-opts { display: flex; flex-wrap: wrap; gap: 6px; }

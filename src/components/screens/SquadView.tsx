@@ -4,8 +4,8 @@ import { PROGRAMS, SCHOOL, teamOverall } from '@/game/team/school';
 import { RECRUITING, campaignYears, prospectsOf, recruitChance } from '@/game/career/season';
 import { originalsEntering, upcomingOriginals } from '@/game/team/dataset';
 import { overall } from '@/game/match/engine';
-import { FAST_GROWTH, TRAITS, growthBoost, moraleLabel, moraleOf, traitOf } from '@/game/team/people';
-import type { Career, Player, RatingKey, TrendPoint } from '@/game/types';
+import { FAST_GROWTH, MEET, MEETINGS, TRAITS, growthBoost, meetBlock, meetingsLeft, moraleLabel, moraleOf, traitOf } from '@/game/team/people';
+import type { Career, MeetKey, Player, RatingKey, TrendPoint } from '@/game/types';
 import type { Act } from '@/state/useGame';
 import Portrait, { PortraitEditor, licensedPortrait } from '@/components/shared/Portrait';
 import {
@@ -325,6 +325,7 @@ function PlayerProfile({ c, player: p, index, act, portraits }: {
           </Panel>}
         </div>
         <div className="stack">
+          <MeetPanel c={c} p={p} act={act} />
           <Panel title="개인 훈련">
             <Select options={FOCUS_PROGRAMS} value={p.focus} onChange={(v) => act('playerFocus', p.id, v)}>
               <option value="">지정 안 함</option>
@@ -351,6 +352,30 @@ function PlayerProfile({ c, player: p, index, act, portraits }: {
         </div>
       </div>
     </div>
+  );
+}
+
+// 면담: 선수 한 명을 불러 칭찬·기대·꾸중 중 하나를 건넨다 (people.ts MEET)
+function MeetPanel({ c, p, act }: { c: Career; p: Player; act: Act }) {
+  const block = meetBlock(c, p);
+  const last = (c.meetings ?? []).find((m) => m.id === p.id);
+  const fresh = last && last.year === c.year && last.day === c.dayIndex;
+  return (
+    <Panel title="면담" action={<span className="hint">이번 주 남은 면담 {Math.max(0, meetingsLeft(c))}/{MEET.perWeek}</span>}>
+      {fresh ? null : (
+        <div className="talk-opts">
+          {(Object.keys(MEETINGS) as MeetKey[]).map((k) => (
+            <button key={k} className="btn small" disabled={Boolean(block)} title={MEETINGS[k].hint} onClick={() => act('meet', p.id, k)}>{MEETINGS[k].label}</button>
+          ))}
+        </div>
+      )}
+      {last && <p className={fresh ? '' : 'muted'} style={{ margin: '8px 0 0' }}>{fresh ? '' : `지난 면담(${last.year}년차 ${last.day + 1}일째, ${MEETINGS[last.kind].label}): `}{last.text}</p>}
+      {!fresh && (p.spark ?? 0) > 0 && <p className="good" style={{ margin: '6px 0 0' }}>의욕이 붙었습니다 · 남은 훈련 {p.spark}번 동안 성장 +{Math.round(MEET.spark * 100)}%</p>}
+      <p className="hint">
+        {block && !fresh ? `${block} ` : ''}한 주에 {MEET.perWeek}번, 같은 선수는 {MEET.gap}일에 한 번 할 수 있습니다. 성격과 사기에 따라 반응이 다릅니다:
+        사기가 낮은 선수는 칭찬, 노력파·승부사·리더·천재형은 기대, 게으른 선수는 따끔한 말이 잘 듣습니다. 기분파를 꾸짖으면 크게 상합니다.
+      </p>
+    </Panel>
   );
 }
 

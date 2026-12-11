@@ -56,6 +56,7 @@ export interface Player extends BasePlayer {
   fixed?: boolean; // 데이터 파일에 명시된 선수
   trait?: TraitKey; // 성격 (people.ts). 없으면 처음 읽을 때 정한다
   morale?: number; // 사기 0~100, 60이 보통. 내 학교 선수만 변한다
+  spark?: number; // 면담으로 의욕이 붙어 훈련 성장이 오르는 남은 훈련 횟수 (people.ts MEET)
   joined?: { ovr: number; scouted?: boolean; star?: boolean }; // 내 임기 중에 입학한 선수: 입학 때의 종합 능력치와 들어온 경위
 }
 
@@ -413,8 +414,9 @@ export interface Career {
   event?: CareerEvent; // 오늘 감독이 결정해야 하는 사건 (고르기 전에는 하루를 진행할 수 없다)
   lastEventDay?: number;
   lastEventKey?: EventKey;
-  alumni?: Alumnus[];
-  rivals?: Record<string, Rivalry>; // 학교별 우리와의 맞대결 전적 (이 기능 전의 경기는 없다) // 졸업생 명부 (이 기능 전의 저장에는 그때까지의 졸업생이 없다)
+  alumni?: Alumnus[]; // 졸업생 명부 (이 기능 전의 저장에는 그때까지의 졸업생이 없다)
+  rivals?: Record<string, Rivalry>; // 학교별 우리와의 맞대결 전적 (이 기능 전의 경기는 없다)
+  meetings?: Meeting1on1[]; // 감독과 선수의 면담 (최근 것만, people.ts MEET)
   promises?: CoachPromise[]; // 사건에서 감독이 한 약속 (people.ts PROMISE)
   eventHistory?: { key: EventKey; year: number }[]; // 최근에 생긴 사건 (같은 사건이 잇따라 나오지 않게, 해마다 한 번인 사건을 거르게)
   gameLog?: Record<string, GameLine[]>; // 우리 선수별 경기 기록 (재학 중인 선수만 남긴다)
@@ -431,6 +433,10 @@ export interface FarewellLine {
   best?: { pts: number; opponent: string; year: number }; // 가장 많이 득점한 공식전
 }
 // 우리 학교와 한 학교의 맞대결 전적. 다른 현 학교는 해가 바뀌면 명단에서 사라지므로 이름을 함께 적는다
+// 감독과 선수의 면담 한 번
+export type MeetKey = 'praise' | 'expect' | 'warn';
+export interface Meeting1on1 { id: string; name: string; year: number; day: number; kind: MeetKey; text: string }
+
 export interface Meeting { year: number; us: number; them: number; label: string }
 export interface Rivalry {
   name: string;

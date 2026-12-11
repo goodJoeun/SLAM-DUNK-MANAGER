@@ -9,7 +9,7 @@
 import { makeRng } from '../rng.ts';
 import { overall } from '../match/engine.ts';
 import type { Rng } from '../rng.ts';
-import type { CalendarDay, Career, CareerEvent, CompetitionKey, EventKey, Player, RatingKey, Team, TraitKey } from '../types.ts';
+import type { CalendarDay, Career, CareerEvent, CompetitionKey, EventKey, MeetKey, Player, RatingKey, Team, TraitKey } from '../types.ts';
 
 export const MORALE = {
   base: 60, // 보통 사기. 이 값일 때 경기력·훈련 효율 보정이 0이다
@@ -99,11 +99,72 @@ export function addMorale(p: Player, delta: number) {
 // 성격·사기에 따른 배율 (school.ts가 쓴다)
 export const trainingFactor = (p: Player) => {
   const t = traitOf(p);
-  return (t === 'worker' ? 1.15 : t === 'lazy' ? 0.9 : 1) * (1 + (MORALE.growth * (moraleOf(p) - MORALE.base)) / 40);
+  return (t === 'worker' ? 1.15 : t === 'lazy' ? 0.9 : 1) * (1 + (MORALE.growth * (moraleOf(p) - MORALE.base)) / 40) * (p.spark ? 1 + MEET.spark : 1);
 };
 export const matchLearning = (p: Player) => (traitOf(p) === 'genius' ? 1.5 : 1);
 export const staminaCost = (p: Player) => (traitOf(p) === 'ironman' ? 0.8 : 1);
 export const injuryRisk = (p: Player) => (traitOf(p) === 'ironman' ? 0.5 : 1);
+
+// ---------- 면담 (감독과 선수 한 명) ----------
+// 선수 카드에서 한 명을 불러 이야기한다. 한 주에 perWeek번, 같은 선수는 gap일에 한 번.
+// 사기가 오르내리고, 잘 들은 선수는 다음 훈련 몇 번 동안 성장이 spark만큼 오른다(의욕).
+// 칭찬은 사기가 높을수록 덜 듣는다 (날마다 칭찬해 사기를 늘 최고로 두지 못하게).
+// 5년 커리어 4개의 1년차, 한 주 두 번 성격에 맞게 면담하면 선수 성장(능력치 합) +3%, 칭찬만 하면 +2%에 평균 사기 58 → 63
+export const MEET = { perWeek: 2, week: 7, gap: 14, spark: 0.25, keep: 40, low: 45 };
+
+export const MEETINGS: Record<MeetKey, { label: string; say: string; hint: string }> = {
+  praise: { label: '칭찬한다', say: '"요즘 잘하고 있다."', hint: '사기가 오릅니다. 사기가 낮은 선수에게 가장 잘 듣고, 이미 높으면 덜 듣습니다.' },
+  expect: { label: '기대를 건넨다', say: '"너에게 거는 기대가 크다."', hint: '노력파·승부사·리더·천재형은 의욕이 붙어 다음 훈련 몇 번 동안 더 자랍니다. 게으른 선수는 부담스러워합니다.' },
+  warn: { label: '따끔하게 말한다', say: '"이대로는 안 된다."', hint: '사기는 조금 떨어지지만 정신을 차려 더 자랍니다. 게으른 선수에게 특히 잘 듣고, 기분파나 사기가 바닥인 선수는 마음을 닫습니다.' },
+};
+
+const meetDay = (state: Career, m: { year: number; day: number }) => (m.year === state.year ? state.dayIndex - m.day : Infinity);
+// 이번 주(최근 7일) 남은 면담 횟수
+export const meetingsLeft = (state: Career) => MEET.perWeek - (state.meetings ?? []).filter((m) => meetDay(state, m) < MEET.week).length;
+// 이 선수와 지금 면담할 수 없으면 그 이유 (할 수 있으면 null)
+export function meetBlock(state: Career, p: Player): string | null {
+  if (state.finished) return '임기가 끝났습니다.';
+  if (state.event) return '오늘의 결정을 먼저 내려 주세요.';
+  const last = (state.meetings ?? []).find((m) => m.id === p.id && meetDay(state, m) < MEET.gap);
+  if (last) return `${MEET.gap - meetDay(state, last)}일 뒤에 다시 면담할 수 있습니다.`;
+  if (meetingsLeft(state) <= 0) return `이번 주 면담(${MEET.perWeek}번)을 다 했습니다. 며칠 뒤에 다시 할 수 있습니다.`;
+  return null;
+}
+
+// 면담: 사기와 의욕을 바꾸고 결과 문장을 남긴다. 할 수 없으면 null
+export function meetPlayer(state: Career, team: Team, p: Player, kind: MeetKey): string | null {
+  if (meetBlock(state, p)) return null;
+  const t = traitOf(p);
+  const before = moraleOf(p);
+  const low = before < MEET.low;
+  const room = clamp((90 - before) / 30, 0.2, 1); // 사기가 높을수록 칭찬이 덜 듣는다
+  const rank = team.players.indexOf(p);
+  const benchedSenior = p.year === 3 && rank >= 5;
+  const name = (a: string, b: string) => josa(p.name, a, b);
+  let delta = 0;
+  let spark = 0;
+  let line = '';
+  if (kind === 'praise') {
+    delta = 6 * room + (low ? 3 : 0);
+    line = low ? `${name('이', '가')} 오랜만에 웃었습니다.` : room < 0.5 ? `${name('은', '는')} 이미 들떠 있어 별 감흥이 없습니다.` : `${name('이', '가')} 쑥스러운 듯 고개를 숙였습니다.`;
+  } else if (kind === 'expect') {
+    if (t === 'lazy') { delta = -2; line = `${name('은', '는')} 부담스러운 얼굴로 대답을 얼버무렸습니다.`; }
+    else if (t === 'worker' || t === 'clutch' || t === 'leader' || t === 'genius') { delta = 3; spark = 5; line = `${name('의', '의')} 눈빛이 달라졌습니다. 훈련에 한층 열을 올립니다.`; }
+    else { delta = t === 'moody' ? 3 : 2; spark = 3; line = `${name('이', '가')} 각오를 다졌습니다.`; }
+    if (benchedSenior && t !== 'lazy') { delta += 4; line += ' 마지막 해에 기회를 기다리던 참이었습니다.'; }
+  } else {
+    if (low || t === 'moody') { delta = t === 'moody' ? -5 : -4; line = `${name('은', '는')} 마음을 닫았습니다. 훈련에도 힘이 빠졌습니다.`; }
+    else if (t === 'lazy') { delta = -2; spark = 6; line = `${name('이', '가')} 정신이 번쩍 든 얼굴입니다. 훈련에 빠짐없이 나옵니다.`; }
+    else if (t === 'worker') { delta = -1; spark = 4; line = `${name('은', '는')} 묵묵히 고개를 끄덕이고 남아서 훈련했습니다.`; }
+    else { delta = -3; spark = 3; line = `${name('은', '는')} 입술을 깨물었습니다. 오기가 생긴 눈치입니다.`; }
+  }
+  addMorale(p, delta);
+  if (spark) p.spark = Math.max(p.spark ?? 0, spark);
+  const diff = Math.round(moraleOf(p) - before);
+  const text = `${MEETINGS[kind].say} ${line} 사기 ${diff >= 0 ? '+' : ''}${diff}${spark ? ` · 다음 훈련 ${spark}번 성장 +${Math.round(MEET.spark * 100)}%` : ''}`;
+  state.meetings = [{ id: p.id, name: p.name, year: state.year, day: state.dayIndex, kind, text }, ...(state.meetings ?? [])].slice(0, MEET.keep);
+  return text;
+}
 
 // ---------- 사기의 변화 (내 학교) ----------
 
@@ -111,6 +172,7 @@ export function moraleAfterTraining(team: Team, program: string, intensity: stri
   for (const p of team.players) {
     if (p.injuredDays) continue;
     const t = traitOf(p);
+    if (p.spark && program !== 'rest' && program !== 'scout') p.spark--; // 면담으로 붙은 의욕은 훈련을 할 때마다 줄어든다
     if (program === 'rest') addMorale(p, MORALE.rest);
     else if (program === 'scout') continue;
     else if (intensity === 'hard') addMorale(p, t === 'worker' ? 0 : t === 'lazy' ? MORALE.hard * 2 : MORALE.hard);

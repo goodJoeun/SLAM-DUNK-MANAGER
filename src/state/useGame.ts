@@ -7,11 +7,11 @@ import { useEffect, useReducer, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createCareer, hireCoach, releaseCoach, today, playDay, playableSchoolIds, prepareUserMatch, toggleRecruitTarget } from '@/game/career/season';
 import { setLineup, upgradeCareer } from '@/game/team/school';
-import { resolveEvent } from '@/game/team/people';
+import { meetPlayer, resolveEvent } from '@/game/team/people';
 import type { DayDecision } from '@/game/career/season';
 import { INTENSITY, PROGRAMS } from '@/game/team/school';
 import type {
-  Career, DayReport, Defense, Farewell, Focus, GrowthEvent, InjuryEvent, IntensityKey, NameStyle, PlayerRole, PrepInfo, ProgramKey, Tactics,
+  Career, DayReport, MeetKey, Defense, Farewell, Focus, GrowthEvent, InjuryEvent, IntensityKey, NameStyle, PlayerRole, PrepInfo, ProgramKey, Tactics,
 } from '@/game/types';
 import { callsOf, recording, replay } from '@/game/match/replay';
 import { TALKS } from '@/game/match/talk';
@@ -669,6 +669,13 @@ const actions = {
     }
     setLineup(userTeam(S)); // 사건으로 빠지게 된 선수가 있으면 선발을 다시 짠다
     save(S);
+  },
+  // 선수 면담 (선수 카드). 결과는 career.meetings에 남는다
+  meet({ S }: Ctx, id: string, kind: MeetKey) {
+    const career = careerOf(S);
+    const team = userTeam(S);
+    const p = team.players.find((x) => x.id === id);
+    if (p && meetPlayer(career, team, p, kind)) save(S);
   },
   // 선수 한 명 또는 여러 명의 개인 훈련을 한꺼번에 정한다
   playerFocus({ S }: Ctx, id: string | string[], value: string) {
