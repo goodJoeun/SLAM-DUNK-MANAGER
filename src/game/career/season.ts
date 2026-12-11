@@ -20,7 +20,7 @@
 import { makeRng } from '../rng.ts';
 import { composites, createGame, overall, simulateGame } from '../match/engine.ts';
 import {
-  createSchool, setLineup, recruitClass, pickTactics, teamOverall, newPlayer, SCHOOL, starRecruitChance, recruitLevel, buzzedOvr, buzzOf, BUZZ,
+  createSchool, setLineup, recruitClass, pickTactics, teamOverall, newPlayer, SCHOOL, starRecruitChance, recruitLevel, buzzedOvr, buzzOf, BUZZ, GROWTH,
   trainTeam, applyMatch, overnight, aiTraining, opponentLearning,
 } from '../team/school.ts';
 import { bracketOrder, leagueOutlook, roundRobin, standings, roundName, BYE } from './competition.ts';
@@ -1384,7 +1384,7 @@ export function playDay(state: Career, decision: DayDecision = {}): DayReport | 
       continue;
     }
     const coach = mine ? staffEffects(state.staff ?? []) : aiStaffEffects(team.prestige);
-    const result = trainTeam(ctx.rng, team, choice.program, choice.intensity, { camp: day.camp, skip: mine && state.retired ? isRetired : undefined, coach });
+    const result = trainTeam(ctx.rng, team, choice.program, choice.intensity, { camp: day.camp, skip: mine && state.retired ? isRetired : undefined, coach, loose: mine && decision.program ? GROWTH.lowOvr.mine : undefined });
     if (mine) {
       moraleAfterTraining(team, choice.program, choice.intensity);
       if (choice.program === 'scout' && upcoming?.canScout) {

@@ -47,7 +47,9 @@ export const GROWTH = {
   // 이 보너스는 집중 훈련(같은 메뉴를 이어서 하는 날, DRILL)에만 붙는다: 기본기는 같은 훈련을 꾸준히 반복할 때 빨리 는다.
   //   loose = 집중 훈련이 아닌 날에 붙는 비율. 메뉴를 매일 바꾸는 AI 학교는 거의 얻지 못한다.
   //   모든 훈련에 다 주면 현 내 3학년 평균이 5년 동안 6 넘게 올랐고, 0.25만 줘도 4 올랐다 (scripts/sim/five-years.ts)
-  lowOvr: { from: 64, span: 18, extra: 0.8, loose: 0 },
+  //   mine = 감독이 직접 고른 훈련이면 집중 훈련이 아닌 날에도 붙는 비율 (내 학교만. AI 코치에게 맡긴 날은 loose).
+  //     집중 훈련을 모르고 메뉴를 날마다 바꾸는 감독은 이 보너스를 전혀 받지 못해, 약팀을 맡으면 5년 내내 승률 2~3할에 머물렀다
+  lowOvr: { from: 64, span: 18, extra: 0.8, loose: 0, mine: 0.6 },
   // 능력치별 성장 속도. 스피드와 점프는 타고나는 몫이 커서 훈련해도 천천히 오른다.
   // (둘은 공격·수비·리바운드에 두루 쓰여, 다른 능력치만큼 빨리 오르면 체력 훈련만 하는 것이 정답이 된다. scripts/balance/training-effect.ts)
   keyRate: { spd: 0.5, jmp: 0.5 } as Partial<Record<RatingKey, number>>,
@@ -314,7 +316,7 @@ const coachGain = (base: number | undefined, rating: number) =>
 
 // coach: 코치진의 효과 (coach/staff.ts). gain 메뉴별 성장 배율, injury 부상 확률 배율, cost 컨디션 소모 배율
 export interface CoachEffects { gain?: Partial<Record<ProgramKey, number>>; injury?: number; cost?: number }
-export function trainTeam(rng: Rng, team: Team, program: ProgramKey, intensity: IntensityKey = 'normal', { camp = false, skip, coach }: { camp?: boolean; skip?: (p: Player) => boolean; coach?: CoachEffects } = {}) {
+export function trainTeam(rng: Rng, team: Team, program: ProgramKey, intensity: IntensityKey = 'normal', { camp = false, skip, coach, loose = GROWTH.lowOvr.loose }: { camp?: boolean; skip?: (p: Player) => boolean; coach?: CoachEffects; loose?: number } = {}) {
   const report = { program, intensity, growth: [] as GrowthEvent[], injuries: [] as InjuryEvent[] };
   const P = PROGRAMS[program];
   const I = INTENSITY[intensity];
@@ -332,7 +334,7 @@ export function trainTeam(rng: Rng, team: Team, program: ProgramKey, intensity: 
       continue;
     }
     // 지쳐 있으면 같은 훈련을 해도 덜 는다
-    const low = 1 + GROWTH.lowOvr.extra * (drill > 1 ? 1 : GROWTH.lowOvr.loose) * clamp((GROWTH.lowOvr.from - overall(p)) / GROWTH.lowOvr.span, 0, 1);
+    const low = 1 + GROWTH.lowOvr.extra * (drill > 1 ? 1 : loose) * clamp((GROWTH.lowOvr.from - overall(p)) / GROWTH.lowOvr.span, 0, 1);
     const effort = low * talent(p) * trainingFactor(p) * (0.5 + 0.5 * (p.condition / 100)) * I.gain * (camp ? GROWTH.campBonus : 1) * (0.7 + 0.6 * rng.next());
     for (const k of P.keys) gain(p, k, (GROWTH.sessionPoints / P.keys.length) * effort * drill * coachGain(coach?.gain?.[program], p.ratings[k]), report.growth);
     const own = p.focus ? PROGRAMS[p.focus] : undefined;
