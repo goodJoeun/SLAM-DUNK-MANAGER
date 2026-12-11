@@ -1,6 +1,6 @@
-// 일정: 올해 달력 전체를 시기별로 보여 준다. 지난 경기는 결과를, 남은 연습 경기는 상대를 함께 적는다.
+// 일정: 올해 달력 전체를 시기별로 보여 준다. 지난 경기는 결과를, 남은 연습 경기와 상대가 정해진 공식전은 상대를 함께 적는다.
 import { useState } from 'react';
-import { today, userMatchDays } from '@/game/career/season';
+import { knownFixtures, today, userMatchDays } from '@/game/career/season';
 import { teamOverall } from '@/game/team/school';
 import type { CalendarDay } from '@/game/types';
 import { Attr, CalendarStrip, PageTitle, Panel, SchoolName, Seg, usePhone } from '@/components/shared/ui';
@@ -10,6 +10,8 @@ export default function ScheduleView({ S, act }: ViewProps) {
   const c = S.career;
   const d = today(c);
   const ours = new Set(userMatchDays(c)); // 우리 팀이 뛰는 날 (달력 순번)
+  // 상대가 정해진 공식전 (조별·결승 리그는 남은 경기 모두, 토너먼트는 다음 경기만)
+  const fixtures = knownFixtures(c);
   // 올해 치른 우리 경기의 결과 소식 (날짜 -> 소식)
   const results = new Map(S.inbox.filter((m) => m.kind === 'match' && m.year === c.year).map((m) => [m.day, m]));
   const pick = (id: string) => act('school', id);
@@ -50,7 +52,11 @@ export default function ScheduleView({ S, act }: ViewProps) {
     } else if (day.type === 'practice') {
       what = <>연습 경기{opp && <> · <SchoolName id={opp.id} name={opp.name} onPick={pick} /> <Attr v={teamOverall(opp)} /></>}</>;
     } else if (day.type === 'official') {
-      what = past || !ours.has(i) ? <span className="faint">공식전 · 우리 경기 없음</span> : <b>공식전{day.start ? ' · 대회 첫날' : ''}</b>;
+      const f = fixtures[i];
+      const fo = f ? c.teams[f.id] : undefined;
+      what = past || !ours.has(i) ? <span className="faint">공식전 · 우리 경기 없음</span>
+        : fo ? <><b>{c.comp ? f.label.replace(`${c.comp.name} 현 예선 `, '').replace(`${c.comp.name} `, '') : f.label}</b> · <SchoolName id={fo.id} name={fo.name} onPick={pick} /> <Attr v={teamOverall(fo)} /></>
+        : <b>공식전{day.start ? ' · 대회 첫날' : ' · 상대 미정'}</b>;
     } else if (day.type === 'graduation') {
       what = <b>졸업식 · 3학년 졸업, 다음 날 신입생 입학</b>;
     } else {

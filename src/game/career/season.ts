@@ -886,20 +886,25 @@ export function userMatchDays(state: Career): number[] {
 // 지금 대회에서 상대가 이미 정해진 내 팀의 공식전: 달력 위치 → 상대 학교 id.
 // 조별 리그와 결승 리그는 남은 경기의 상대를 모두 알고, 토너먼트는 다음 경기만 안다.
 export function knownOpponents(state: Career): Record<number, string> {
-  const out: Record<number, string> = {};
+  return Object.fromEntries(Object.entries(knownFixtures(state)).map(([i, f]) => [i, f.id]));
+}
+// 상대가 정해진 공식전의 상대와 이름 (달력 순번 -> { 상대, '인터하이 현 예선 C조 2차전' })
+export function knownFixtures(state: Career): Record<number, { id: string; label: string }> {
+  const out: Record<number, { id: string; label: string }> = {};
   const me = state.userTeamId;
   const c = state.comp;
   if (!c || c.stage === 'done') return out;
   const other = (pair?: string[]) => (pair ? (pair[0] === me ? pair[1] : pair[0]) : null);
-  let rounds: (string | null)[] = [];
+  let rounds: ({ id: string; label: string } | null)[] = [];
+  const fixture = (id: string | null, label: string) => (id ? { id, label } : null);
   if (c.stage === 'group') {
-    const group = c.groups!.find((g) => g.ids.includes(me))!;
-    rounds = group.schedule.slice(c.groupPlayed).map((r) => other(r.find((p) => p.includes(me))));
+    const group = c.groups!.find((g) => g.ids.includes(me));
+    if (group) rounds = group.schedule.slice(c.groupPlayed).map((r, k) => fixture(other(r.find((p) => p.includes(me))), `${c.name} 현 예선 ${group.name} ${c.groupPlayed + k + 1}차전`));
   } else if (c.stage === 'finalLeague') {
-    rounds = c.league!.schedule.slice(c.league!.played).map((r) => other(r.find((p) => p.includes(me))));
+    rounds = c.league!.schedule.slice(c.league!.played).map((r, k) => fixture(other(r.find((p) => p.includes(me))), `${c.name} 현 예선 결승 리그 ${c.league!.played + k + 1}차전`));
   } else {
     const pairing = officialPairing(state);
-    rounds = [pairing ? other([pairing.home, pairing.away]) : null];
+    rounds = [pairing ? fixture(other([pairing.home, pairing.away]), pairing.label) : null];
   }
   // 대진이 미리 발표된 대회는 아직 시작 전이므로, 그 대회의 시작일 하나는 지나가도 된다
   let starts = c.rounds.length ? 0 : 1;
@@ -907,8 +912,8 @@ export function knownOpponents(state: Career): Record<number, string> {
     const d = state.calendar[i];
     if (i > state.dayIndex && d.start && starts-- <= 0) break;
     if (d.type !== 'official') continue;
-    const id = rounds.shift();
-    if (id) out[i] = id;
+    const f = rounds.shift();
+    if (f) out[i] = f;
   }
   return out;
 }
