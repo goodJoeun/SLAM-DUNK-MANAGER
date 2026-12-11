@@ -78,7 +78,7 @@ function MessageBody({ m, career, act }: { m: Message; career: Career; act: Act 
           {m.yearReview && (
             <>
               <h3>올해의 평가</h3>
-              <div className={`notice ${m.yearReview.grade > 0 ? 'good' : 'bad'}`}>{m.yearReview.verdict}</div>
+              <div className={`notice ${m.yearReview.grade > 0 && !m.yearReview.warning ? 'good' : 'bad'}`}>{m.yearReview.fired && <b>경질 · </b>}{m.yearReview.warning && <b>최후통첩 · </b>}{m.yearReview.verdict}</div>
               <div className="kv">
                 <div><small>올해 목표</small><b style={{ fontSize: 15 }}>{m.yearReview.goal}</b></div>
                 <div><small>가장 좋았던 성적</small><b style={{ fontSize: 15 }}>{m.yearReview.best}</b></div>

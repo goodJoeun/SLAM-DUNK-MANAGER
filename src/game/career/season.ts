@@ -259,12 +259,18 @@ export function seasonGoal(state: Career) {
     achieved: hits >= times,
     reached: [...tiers].sort((a, b) => b - a)[times - 1] ?? 0, // times번째로 좋은 성적: 이 등급까지는 요구한 횟수만큼 해냈다
     trust: state.trust ?? 50,
+    ultimatum: state.warning === state.year, // 최후통첩을 받은 해: 목표를 이루지 못하면 경질
   };
 }
 // 올해 끝난 대회들의 성적 등급 (예전 저장에는 가장 좋은 성적만 남아 있다)
 const yearTiers = (state: Career) => state.yearTiers ?? (state.bestTier != null ? [state.bestTier] : []);
 
-function reviewYear(state: Career): YearReview {
+// 교장의 신임이 바닥에 가까우면 최후통첩을 하고, 그다음 해 목표를 이루지 못하면(또는 신임이 0이 되면) 경질한다.
+// 임기 마지막 해에는 경질하지 않는다 (어차피 임기가 끝난다)
+export const TRUST = { warn: 30 };
+
+function reviewYear(state: Career, final: boolean): YearReview {
+  const warned = state.warning === state.year;
   const goal = seasonGoal(state);
   const best = goal.best ?? 0;
   const diff = goal.reached - goal.tier;
@@ -272,7 +278,13 @@ function reviewYear(state: Career): YearReview {
   const grade = diff >= 1 ? 2 : diff === 0 ? 1 : diff === -1 || best >= goal.tier ? -1 : -2;
   const effect = GOAL_EFFECT[grade];
   state.trust = clamp((state.trust ?? 50) + effect.trust, 0, 100);
-  return { goal: goal.label, best: goal.bestLabel ?? TIER_LABEL[best], grade, verdict: effect.verdict, prestigeBonus: effect.prestige, trust: state.trust };
+  const fired = !final && (state.trust <= 0 || (warned && grade < 0));
+  const warning = !final && !fired && state.trust < TRUST.warn;
+  state.warning = warning ? state.year + 1 : undefined;
+  const verdict = fired
+    ? `${warned ? '최후통첩에도 목표를 이루지 못했습니다' : '교장의 신임을 완전히 잃었습니다'}. 학교는 ${state.year}년차를 끝으로 감독을 교체하기로 했습니다.`
+    : warning ? `${effect.verdict} 교장의 신임이 ${state.trust}까지 떨어졌습니다. 내년 목표를 이루지 못하면 감독직에서 물러나야 합니다.` : effect.verdict;
+  return { goal: goal.label, best: goal.bestLabel ?? TIER_LABEL[best], grade, verdict, prestigeBonus: effect.prestige, trust: state.trust, warning: warning || undefined, fired: fired || undefined };
 }
 
 // ---------- 신입생 스카우트 ----------
@@ -1176,7 +1188,12 @@ function endYear(state: Career, rng: Rng): YearSummary {
     graduates: [], recruits: [],
   };
   const scouting = summary.final ? { joined: [], missed: [] } : resolveRecruiting(state, rng); // 평가로 신임이 바뀌기 전의 가능성으로 정한다
-  summary.review = reviewYear(state); // 올해 목표를 이뤘는지
+  summary.review = reviewYear(state, summary.final); // 올해 목표를 이뤘는지
+  if (summary.review.fired) {
+    // 경질: 3학년은 이날 졸업하고, 임기가 여기서 끝난다
+    state.fired = state.year;
+    summary.final = true;
+  }
   if (summary.final) {
     recordAlumni(state, state.teams[state.userTeamId].players.filter((p) => p.year >= 3)); // 임기 마지막 해의 3학년도 이날 졸업한다
     state.finished = true;

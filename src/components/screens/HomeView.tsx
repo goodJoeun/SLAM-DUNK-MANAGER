@@ -1,4 +1,4 @@
-import { GOAL_LABEL, rivalPrep, tacticsRead, PREPARATION, SEASON, campaignYears, finishFlags, knownOpponents, prepProgress, seasonGoal, today, userHasBye, userMatchDays, RECRUITING } from '@/game/career/season';
+import { GOAL_LABEL, rivalPrep, tacticsRead, PREPARATION, SEASON, campaignYears, finishFlags, knownOpponents, prepProgress, seasonGoal, today, userHasBye, userMatchDays, RECRUITING, TRUST } from '@/game/career/season';
 import { PROGRAMS, INTENSITY, teamOverall } from '@/game/team/school';
 import type { Career, Team, Today } from '@/game/types';
 import type { Act, PlayingState } from '@/state/useGame';
@@ -276,7 +276,7 @@ function EndView({ S, act }: ViewProps) {
   const mineJoined = alumni.filter((a) => a.from?.joined).length;
   return (
     <div className="page">
-      <PageTitle title={`${campaignYears(c)}년의 기록`} sub={`${team.name} · 캠페인 종료`}>
+      <PageTitle title={c.fired ? `${c.fired}년 만의 경질` : `${campaignYears(c)}년의 기록`} sub={c.fired ? `${team.name} · 교장의 신임을 잃어 ${c.fired}년차를 끝으로 물러났습니다 (임기 ${campaignYears(c)}년)` : `${team.name} · 캠페인 종료`}>
         <button className="btn primary" title="이 기록은 세이브 칸에 남습니다" onClick={() => act('menu')}>표지로 나가기</button>
       </PageTitle>
       <div className="kv">
@@ -419,6 +419,9 @@ export default function HomeView({ S, act }: ViewProps) {
               {goal.achieved ? <span className="good">달성 ({goal.bestLabel})</span> : goal.bestLabel ? `아직 미달${goal.times > 1 ? ` (${goal.hits}/${goal.times}번)` : ''} · 올해 최고 성적: ${goal.bestLabel}` : '아직 끝난 대회가 없습니다'}
               {' · '}교장의 신임 {goal.trust}
             </span>
+            {goal.ultimatum
+              ? <><br /><span className="bad"><b>최후통첩</b> · 올해 목표를 이루지 못하면 연말에 경질됩니다.</span></>
+              : goal.trust < TRUST.warn && c.year < campaignYears(c) && <><br /><span className="bad">신임이 낮습니다. 연말 평가 뒤에도 {TRUST.warn} 아래면 최후통첩을 받습니다.</span></>}
           </div>
           {c.year < campaignYears(c) && (
             <button type="button" className="notice notice-btn" style={{ marginTop: 8 }} onClick={() => act('recruit')}>
