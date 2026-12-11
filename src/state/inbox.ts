@@ -4,7 +4,7 @@ import { overall } from '@/game/match/engine';
 import { scoutReport } from '@/game/coach/scouting';
 import { reviewMatch } from '@/game/match/review';
 import type { ScoutSection } from '@/game/coach/scouting';
-import { PROGRAMS, INTENSITY, teamOverall } from '@/game/team/school';
+import { PROGRAMS, INTENSITY, teamOverall, buzzedOvr } from '@/game/team/school';
 import { CAPTAIN, josa } from '@/game/team/people';
 import { GRUDGE, YEAR_AWARDS, PREPARATION, RECRUITING, campaignYears, prospectsOf, recruitChance, seasonGoal, today } from '@/game/career/season';
 import { originalsEntering } from '@/game/team/dataset';
@@ -59,6 +59,7 @@ export interface Message {
   recruits?: PlayerNote[];
   missed?: PlayerNote[]; // 영입 목표였지만 놓친 유망주
   starChance?: number; // 올해 성적으로 정해진 특급 신입생 확률 (신입생 한 명당)
+  buzz?: [number, number, number]; // 올해 성적의 소문: [소문(0~1), 소문이 없을 때의 보통 신입생 종합, 소문이 반영된 종합]
   final?: boolean;
   farewell?: Farewell; // 3학년의 마지막 경기 (은퇴)
   results?: CompetitionResult[];
@@ -107,7 +108,7 @@ export function recruitMessage(career: Career): MessageDraft {
       `내년에 입학할 중학 유망주 ${prospectsOf(career).length}명을 추렸습니다. 이 중 ${RECRUITING.maxTargets}명까지 영입 목표로 정할 수 있습니다.`,
       best ? `가장 눈에 띄는 선수는 ${best.player.name}(종합 ${overall(best.player)})이고, 지금 우리 학교로 올 가능성은 ${Math.round(recruitChance(career, best) * 100)}%입니다.` : '',
       originals.length ? `내년에는 ${originals.map((p) => p.name).join(', ')}도 우리 학교에 입학합니다. 이 선수들은 영입 목표로 정하지 않아도 들어옵니다.` : '',
-      '학교 수준이 높고 교장의 신임이 클수록 잘 옵니다. 결과는 학년이 바뀔 때 나오고, 목표로 정하지 않은 자리는 코치가 부족한 포지션 위주로 채웁니다.',
+      '학교 수준이 높고 교장의 신임이 클수록, 지난해 대회 성적이 좋았을수록 잘 옵니다. 결과는 학년이 바뀔 때 나오고, 목표로 정하지 않은 자리는 코치가 부족한 포지션 위주로 채웁니다.',
       '선수단 화면의 "신입생 스카우트" 탭이나 홈의 팀 상태에서 정할 수 있습니다.',
     ].filter(Boolean),
   };
@@ -339,6 +340,7 @@ export function buildMessages(
         summary: `신입생 ${y.recruits.length}명${y.scouted?.length || y.missed?.length ? ` · 영입 목표 ${y.scouted?.length ?? 0}명 성공${y.missed?.length ? `, ${y.missed.length}명 실패` : ''}` : ''}`,
         recruits: y.recruits.map((p) => ({ name: p.name, pos: p.pos, ovr: overall(p), potential: p.potential, scouted: y.scouted?.includes(p.id), star: y.stars?.includes(p.id), original: p.fixed })),
         starChance: y.starChance,
+        buzz: y.buzz && y.prestige ? [y.buzz, Math.round(buzzedOvr(y.prestige[1])), Math.round(buzzedOvr(y.prestige[1], y.buzz))] : undefined,
         missed: y.missed?.map((p) => ({ name: p.name, pos: p.pos, ovr: overall(p), potential: p.potential })),
       });
       if (career.year < campaignYears(career)) out.push(recruitMessage(career));

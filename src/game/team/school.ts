@@ -162,13 +162,27 @@ const recruitStrength = (prestige: number) => clamp((prestige - RECRUIT_MODEL.we
 const levelFor = (ovr: number) => ovr - RECRUIT_MODEL.ovrOffset + SCHOOL.freshmanGap;
 // 이 학교에 들어오는 보통 신입생의 종합 능력치 기준 ('tiered' 규칙)
 export const recruitOvr = (prestige: number) => RECRUIT_MODEL.weakRest + (strongOvr(prestige) - RECRUIT_MODEL.weakRest) * recruitStrength(prestige);
+// 돌풍(소문): 내 학교가 올해 낸 대회 성적이 중학 선수들 사이에 알려져, 다음 신입생이 강팀 신입생 수준(RECRUIT_MODEL.strong)에 가까워진다.
+//   신입생은 학교 수준만 보고 왔기 때문에, 약팀·중간팀은 성적을 내도 학교 수준이 몇 해에 걸쳐 오르기 전까지 신입생이 그대로였다
+//   (학교 수준 48 이하는 보통 신입생 종합 40. 한 해에 3쯤 오르므로 강팀 기준 62까지 임기가 다 간다)
+//   byTier: 대회 하나의 성적 등급(0 초반 탈락 ~ 5 전국 우승)별 점수. 세 대회의 합이 full이면 강팀 신입생과 같아진다
+//   chance: 소문이 가득일 때 유망주가 올 가능성에 더해지는 값. ace: 에이스 신입생이 올 확률(RECRUIT_MODEL.aceChance)에 더해지는 값
+//   prestige: 강팀 수준 아래의 학교가 소문만큼 더 얻는 학교 수준 (season.ts endYear)
+// 강팀 수준을 넘지는 않는다: 이미 강팀인 학교(보통 신입생이 strong 이상)에는 아무 효과가 없다.
+export const BUZZ = { byTier: [0, 1, 2, 4, 5, 6], full: 6, chance: 0.15, ace: 0.4, prestige: 3 };
+export const buzzOf = (tiers: number[]) => clamp(tiers.reduce((sum, t) => sum + (BUZZ.byTier[t] ?? 0), 0) / BUZZ.full, 0, 1);
+// 소문이 반영된 보통 신입생의 종합 능력치 기준
+export const buzzedOvr = (prestige: number, buzz = 0) => {
+  const base = recruitOvr(prestige);
+  return base + buzz * Math.max(0, RECRUIT_MODEL.strong - base);
+};
 // 이 학교에 들어오는 보통 신입생의 수준 (newPlayer에 넘기는 값). 유망주 명단도 이 값을 기준으로 만든다.
-export function recruitLevel(prestige: number) {
-  return RECRUIT_MODEL.mode === 'tiered' ? levelFor(recruitOvr(prestige)) : prestige;
+export function recruitLevel(prestige: number, buzz = 0) {
+  return RECRUIT_MODEL.mode === 'tiered' ? levelFor(buzzedOvr(prestige, buzz)) : prestige;
 }
 
-// starChance: 신입생 한 명이 특급일 확률. stars에 특급 신입생의 id를 담아 준다.
-export function recruitClass(rng: Rng, state: Career, team: Team, size = SCHOOL.classSize, starChance = 0, stars?: string[]) {
+// starChance: 신입생 한 명이 특급일 확률. stars에 특급 신입생의 id를 담아 준다. buzz: 올해 성적의 소문 (0~1, 내 학교만)
+export function recruitClass(rng: Rng, state: Career, team: Team, size = SCHOOL.classSize, starChance = 0, stars?: string[], buzz = 0) {
   const recruits: Player[] = [];
   for (let i = 0; i < size; i++) {
     const count = [1, 2, 3, 4, 5].map((pos) => team.players.filter((p) => p.pos === pos).length + rng.next() * 0.5);
@@ -179,10 +193,10 @@ export function recruitClass(rng: Rng, state: Career, team: Team, size = SCHOOL.
     if (M.mode === 'tiered') {
       // 강팀(s=1)은 모두 고르게 높고, 약팀(s=0)은 에이스 한 명만 높다. 그 사이는 이어 붙인다.
       const s = recruitStrength(team.prestige);
-      const ace = i === 0 && rng.chance(M.aceChance); // 에이스는 해마다 오지 않는다
+      const ace = i === 0 && rng.chance(M.aceChance + BUZZ.ace * buzz); // 에이스는 해마다 오지 않는다. 성적이 소문나면 더 자주 온다
       // 전년도 성적이 좋았으면 에이스가 아닌 신입생도 특급일 수 있다
       const bonus = !ace && starChance > 0 && rng.chance(starChance * M.starScale) ? clamp(rng.gauss(STAR_RECRUIT.bonus, STAR_RECRUIT.bonusSd), 6, 14) : 0;
-      const level = ace ? levelFor(M.weakAce + (strongOvr(team.prestige) - M.weakAce) * s) : recruitLevel(team.prestige) + bonus;
+      const level = ace ? levelFor(M.weakAce + (strongOvr(team.prestige) - M.weakAce) * s) : recruitLevel(team.prestige, buzz) + bonus;
       p = newPlayer(rng, state, pos, level, 1, M.spread);
       star = bonus > 0 || (ace && s < 0.8); // 강팀의 첫 신입생은 남들과 같으므로 특급으로 표시하지 않는다
     } else {

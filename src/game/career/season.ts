@@ -20,7 +20,7 @@
 import { makeRng } from '../rng.ts';
 import { composites, createGame, overall, simulateGame } from '../match/engine.ts';
 import {
-  createSchool, setLineup, recruitClass, pickTactics, teamOverall, newPlayer, SCHOOL, starRecruitChance, recruitLevel, recruitOvr,
+  createSchool, setLineup, recruitClass, pickTactics, teamOverall, newPlayer, SCHOOL, starRecruitChance, recruitLevel, buzzedOvr, buzzOf, BUZZ,
   trainTeam, applyMatch, overnight, aiTraining, opponentLearning,
 } from '../team/school.ts';
 import { bracketOrder, leagueOutlook, roundRobin, standings, roundName, BYE } from './competition.ts';
@@ -300,12 +300,13 @@ function makeProspects(state: Career, rng: Rng): Prospect[] {
   const prestige = state.teams[state.userTeamId].prestige;
   const positions = shuffle(rng, [1, 2, 3, 4, 5, rng.int(1, 5), rng.int(1, 5), rng.int(1, 5)]);
   const top = Math.max(...RECRUITING.offsets);
-  const room = clamp(RECRUITING.maxOvr - recruitOvr(prestige), 2, top); // 눈높이를 넣을 수 있는 폭
+  const buzz = state.buzz ?? 0; // 지난해 성적의 소문: 유망주 명단의 기준도 함께 오른다
+  const room = clamp(RECRUITING.maxOvr - buzzedOvr(prestige, buzz), 2, top); // 눈높이를 넣을 수 있는 폭
   return shuffle(rng, [...RECRUITING.offsets]).slice(0, RECRUITING.prospects).map((raw, i) => {
     const offset = (raw * room) / top;
     const level = Math.min(80, prestige + offset);
     // 능력치는 우리 학교에 들어오는 보통 신입생의 수준을 기준으로, 눈높이만큼 오르내린다
-    const player = newPlayer(rng, state, positions[i % positions.length], recruitLevel(prestige) + offset);
+    const player = newPlayer(rng, state, positions[i % positions.length], recruitLevel(prestige, buzz) + offset);
     player.potential = Math.round(clamp(rng.gauss(RECRUITING.potential, 12), 10, 95));
     return { player, level };
   });
@@ -313,7 +314,7 @@ function makeProspects(state: Career, rng: Rng): Prospect[] {
 
 export function recruitChance(state: Career, prospect: Prospect) {
   const prestige = state.teams[state.userTeamId].prestige;
-  return clamp(RECRUITING.base + RECRUITING.perLevel * (prestige - prospect.level) + RECRUITING.perTrust * ((state.trust ?? 50) - 50), 0.1, 0.95);
+  return clamp(RECRUITING.base + RECRUITING.perLevel * (prestige - prospect.level) + RECRUITING.perTrust * ((state.trust ?? 50) - 50) + BUZZ.chance * (state.buzz ?? 0), 0.1, 0.95);
 }
 
 // 올해의 유망주 목록 (예전 저장에는 없으므로 그 자리에서 만든다)
@@ -1446,6 +1447,9 @@ function endYear(state: Career, rng: Rng): YearSummary {
   }
   const scouting = summary.final ? { joined: [], missed: [] } : resolveRecruiting(state, rng); // 평가로 신임이 바뀌기 전의 가능성으로 정한다
   summary.review = reviewYear(state, summary.final); // 올해 목표를 이뤘는지
+  // 올해 성적의 소문: 곧 입학하는 신입생과, 내년 한 해 동안의 유망주 영입에 반영된다 (school.ts BUZZ)
+  state.buzz = buzzOf(state.yearTiers ?? []);
+  summary.buzz = state.buzz;
   if (summary.final) {
     recordAlumni(state, state.teams[state.userTeamId].players.filter((p) => p.year >= 3)); // 임기 마지막 해의 3학년도 이날 졸업한다
     state.finished = true;
@@ -1466,7 +1470,7 @@ function endYear(state: Career, rng: Rng): YearSummary {
     // 그만큼 강한 신입생이 들어와 해남이 4~5년차에 전력 80을 넘겼다 (훈련·영입을 빼도 같았다. scripts/balance/difficulty.ts OFF)
     const achieved = mine && (summary.review.grade ?? 0) > 0;
     const rising = achieved && team.prestige < RISE.until;
-    const delta = (state.yearPoints[id] ?? 0) / comps + rng.gauss(0, 2) + (mine ? summary.review.prestigeBonus - (achieved && !rising ? RISE.bonus : 0) : 0);
+    const delta = (state.yearPoints[id] ?? 0) / comps + rng.gauss(0, 2) + (mine ? summary.review.prestigeBonus - (achieved && !rising ? RISE.bonus : 0) + (team.prestige < RISE.until ? BUZZ.prestige * (state.buzz ?? 0) : 0) : 0);
     const pull = (50 + ((team.tradition ?? 50) - 50) * SEASON.traditionWeight - team.prestige) * SEASON.prestigeRegression;
     const kept = rising ? Math.max(0, pull) : pull;
     team.prestige = Math.round(clamp(team.prestige + delta + kept, 30, 75));
@@ -1484,13 +1488,13 @@ function endYear(state: Career, rng: Rng): YearSummary {
     const starChance = starRecruitChance(state.yearPoints[id] ?? 0);
     const stars: string[] = [];
     const rest = Math.max(0, SCHOOL.classSize - originals.length); // 영입한 유망주는 정원 밖이다
-    const recruits = [...originals, ...joined, ...recruitClass(rng, state, team, rest, starChance, stars)];
+    const recruits = [...originals, ...joined, ...recruitClass(rng, state, team, rest, starChance, stars, mine ? state.buzz : 0)];
     // 원작 선수의 입학으로 정원이 차서 아무도 없는 포지션이 생기면 그 자리에 한 명을 더 받는다
     // (원작 2년 전의 북산은 파워포워드가 모두 3학년이라, 이듬해 원작 선수 네 명이 입학하면 강백호가 올 때까지 파워포워드가 없었다)
     // 정원 밖의 자리이므로 에이스·특급 추첨 없이 그 학교의 보통 신입생으로 받는다
     for (const pos of [1, 2, 3, 4, 5]) {
       if (team.players.some((p) => p.pos === pos)) continue;
-      const extra = newPlayer(rng, state, pos, recruitLevel(team.prestige));
+      const extra = newPlayer(rng, state, pos, recruitLevel(team.prestige, mine ? state.buzz : 0));
       team.players.push(extra);
       recruits.push(extra);
     }

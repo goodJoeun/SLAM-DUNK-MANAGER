@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { PREPARATION, campaignYears } from '@/game/career/season';
+import { RECRUIT_MODEL } from '@/game/team/school';
 import type { Career } from '@/game/types';
 import type { Message, MessageKind } from '@/state/inbox';
 import type { Act } from '@/state/useGame';
@@ -107,6 +108,7 @@ function MessageBody({ m, career, act }: { m: Message; career: Career; act: Act 
           {m.graduates && <><h3>졸업생</h3>
             <ul className="lines">{m.graduates.map((p) => <li key={p.name}><span><PosBadge pos={p.pos} /> <b>{p.name}</b></span><Attr v={p.ovr} /></li>)}</ul></>}
           {m.recruits && <><h3>신입생</h3>
+            {m.buzz && m.buzz[2] > m.buzz[1] && <p className="hint"><b>올해 성적이 중학 선수들 사이에 알려졌습니다.</b> 보통 신입생의 수준이 종합 {m.buzz[1]}에서 {m.buzz[2]}로 올랐고(강팀 신입생은 {RECRUIT_MODEL.strong}), 에이스급 신입생이 올 확률도 높았습니다. 올해의 유망주도 더 잘 옵니다. 대회 성적이 좋을수록 강팀 신입생에 가까워집니다.</p>}
             {m.starChance != null && <p className="hint">올해 대회 성적에 따라, 신입생 한 명이 처음부터 능력치가 높은 특급 신입생일 확률은 {Math.round(m.starChance * 100)}%였습니다. 성적이 좋을수록 높아집니다.</p>}
             <ul className="lines">{m.recruits.map((p) => (
               <li key={p.name}><span><PosBadge pos={p.pos} /> <b>{p.name}</b>{p.original && <span className="pill" style={{ marginLeft: 8 }}>원작 선수</span>}{p.star && <span className="pill warn" style={{ marginLeft: 8 }}>특급 신입생</span>}{p.scouted && <span className="pill good" style={{ marginLeft: 8 }}>영입 성공</span>}</span><span className="row"><Stars value={potentialStars(p.potential ?? 50)} /><Attr v={p.ovr} /></span></li>

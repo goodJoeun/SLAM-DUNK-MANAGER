@@ -429,6 +429,7 @@ export interface Career {
   bestTier?: number; // 올해 끝난 대회 중 우리 학교의 가장 좋은 성적 등급
   bestFinish?: string; // 그 성적을 낸 대회의 실제 결과 (예: "인터하이 현 예선 C조 2위")
   trust?: number; // 교장의 신임 0~100 (목표 달성 여부에 따라 해마다 변한다)
+  buzz?: number; // 지난해 성적의 소문 (0~1). 신입생과 유망주의 수준에 반영된다 (school.ts BUZZ)
   prospects?: Prospect[]; // 올해 눈여겨볼 중학 유망주 (우리 학교가 영입을 시도할 수 있는 후보)
   recruitTargets?: string[]; // 영입 목표로 정한 유망주의 선수 id
   staff?: Coach[]; // 우리 학교 코치진 (coach/staff.ts)
@@ -589,6 +590,7 @@ export interface YearSummary {
   scouted?: string[]; // 신입생 중 영입 목표였던 선수 id
   stars?: string[]; // 신입생 중 특급 신입생(처음부터 능력치가 높은 선수)의 id
   starChance?: number; // 올해 성적으로 정해진, 신입생 한 명이 특급일 확률
+  buzz?: number; // 올해 성적의 소문 (0~1)
   missed?: Player[]; // 영입 목표였지만 다른 학교로 간 유망주
   prestige?: [number, number]; // 우리 학교 수준 [올해, 내년]
   farewell?: Farewell; // 졸업생들이 내 임기 중에 남긴 기록

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { PROGRAMS, SCHOOL, teamOverall } from '@/game/team/school';
+import { PROGRAMS, RECRUIT_MODEL, SCHOOL, buzzOf, buzzedOvr, teamOverall } from '@/game/team/school';
 import { AWARD_LABEL, RECRUITING, awardText, majorAward, campaignYears, playerAwards, prospectsOf, recruitChance } from '@/game/career/season';
 import { originalsEntering, upcomingOriginals } from '@/game/team/dataset';
 import { overall } from '@/game/match/engine';
@@ -64,6 +64,8 @@ function RecruitPanel({ c, act }: { c: Career; act: Act }) {
   const targets = c.recruitTargets ?? [];
   const full = targets.length >= RECRUITING.maxTargets;
   const prospects = [...prospectsOf(c)].sort((a, b) => overall(b.player) - overall(a.player));
+  // 보통 신입생의 종합: 소문이 없을 때(base)와, 올해 지금까지의 대회 성적이 반영됐을 때(next)
+  const buzz = { base: buzzedOvr(team.prestige), next: buzzedOvr(team.prestige, buzzOf(c.yearTiers ?? [])) };
   const leaving = team.players.filter((p) => p.year >= 3);
   const staying = team.players.filter((p) => p.year < 3);
   const originals = originalsEntering(c, team, c.year + 1); // 내년에 입학이 정해진 원작 선수
@@ -130,6 +132,17 @@ function RecruitPanel({ c, act }: { c: Career; act: Act }) {
         </table></div>
         )}
       </Panel>
+      {/* 성적의 소문: 약팀·중간팀도 성적을 내면 신입생이 강팀 수준에 가까워진다는 것을 숫자로 보여 준다 */}
+      {buzz.base < RECRUIT_MODEL.strong && (
+        <p className="hint buzz-note">
+          <b>성적이 좋으면 신입생이 달라집니다.</b> 지금 학교 수준({team.prestige})의 보통 신입생은 종합 {Math.round(buzz.base)}이고, 강팀 신입생은 {RECRUIT_MODEL.strong}입니다.
+          올해 대회 성적이 좋을수록 내년 신입생이 강팀 수준에 가까워집니다(8강 → 현 예선 최종 단계 → 전국 진출 순으로 크게), 에이스급 신입생이 올 확률과 학교 수준도 함께 오릅니다.
+          {' '}{buzz.next > buzz.base + 0.5
+            ? <>지금까지의 성적으로 내년 신입생은 <b>종합 {Math.round(buzz.next)}</b>쯤입니다.</>
+            : <>올해는 아직 소문이 날 만한 성적이 없습니다.</>}
+          {(c.buzz ?? 0) > 0 && <> 지난해 성적의 소문으로 올해 유망주 명단의 수준과 올 가능성도 올라 있습니다.</>}
+        </p>
+      )}
       <p className="hint m-only">
         영입 목표는 {RECRUITING.maxTargets}명까지이고 학년이 바뀔 때 결과가 나옵니다. 학교 수준과 교장의 신임이 높을수록 잘 옵니다. 영입한 유망주는 정원 밖으로 받습니다.
       </p>
