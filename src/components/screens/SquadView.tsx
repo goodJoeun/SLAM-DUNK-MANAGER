@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { PROGRAMS, RECRUIT_MODEL, SCHOOL, buzzOf, buzzedOvr, teamOverall } from '@/game/team/school';
+import { PROGRAMS, RECRUIT_MODEL, SCHOOL, buzzOf, buzzedOvr, teamOverall, underdogOf } from '@/game/team/school';
 import { AWARD_LABEL, RECRUITING, awardText, majorAward, campaignYears, playerAwards, prospectsOf, recruitChance } from '@/game/career/season';
 import { originalsEntering, upcomingOriginals } from '@/game/team/dataset';
 import { overall } from '@/game/match/engine';
@@ -65,7 +65,7 @@ function RecruitPanel({ c, act }: { c: Career; act: Act }) {
   const full = targets.length >= RECRUITING.maxTargets;
   const prospects = [...prospectsOf(c)].sort((a, b) => overall(b.player) - overall(a.player));
   // 보통 신입생의 종합: 소문이 없을 때(base)와, 올해 지금까지의 대회 성적이 반영됐을 때(next)
-  const buzz = { base: buzzedOvr(team.prestige), next: buzzedOvr(team.prestige, buzzOf(c.yearTiers ?? [])) };
+  const buzz = { base: buzzedOvr(team.prestige), next: buzzedOvr(team.prestige, buzzOf(c.yearTiers ?? [], team.tradition ?? 50)) };
   const leaving = team.players.filter((p) => p.year >= 3);
   const staying = team.players.filter((p) => p.year < 3);
   const originals = originalsEntering(c, team, c.year + 1); // 내년에 입학이 정해진 원작 선수
@@ -137,6 +137,7 @@ function RecruitPanel({ c, act }: { c: Career; act: Act }) {
         <p className="hint buzz-note">
           <b>성적이 좋으면 신입생이 달라집니다.</b> 지금 학교 수준({team.prestige})의 보통 신입생은 종합 {Math.round(buzz.base)}이고, 강팀 신입생은 {RECRUIT_MODEL.strong}입니다.
           올해 대회 성적이 좋을수록 내년 신입생이 강팀 수준에 가까워집니다(8강 → 현 예선 최종 단계 → 전국 진출 순으로 크게), 에이스급 신입생이 올 확률과 학교 수준도 함께 오릅니다.
+          {underdogOf(team.tradition ?? 50) > 0 && <> 이름 없는 학교의 돌풍은 더 큰 화제가 됩니다: 같은 성적에도 신입생이 더 크게 오르고, 전국 무대까지 오르면 강팀 신입생보다 높은 신입생도 들어옵니다.</>}
           {' '}{buzz.next > buzz.base + 0.5
             ? <>지금까지의 성적으로 내년 신입생은 <b>종합 {Math.round(buzz.next)}</b>쯤입니다.</>
             : <>올해는 아직 소문이 날 만한 성적이 없습니다.</>}

@@ -11,18 +11,20 @@
 // casual·skilled는 해마다 코치도 영입한다: 빈 자리를 별이 많은 후보로 채우고, 더 나은 후보가 있으면 가장 약한 코치와 바꾸고, 코치가 있는 메뉴를 더 자주 훈련한다.
 //   COACH=0 이면 코치를 영입하지 않는다 (부임 때 있던 코치만).
 //   OFF=tactics,coach,recruit,train 원인 가르기: 감독이 하는 일 가운데 적은 것을 하지 않는다 (train은 훈련을 AI 코치에게 맡긴다)
+//   OFF=buzz 는 감독이 하는 일이 아니라 규칙을 끈다: 대회 성적의 소문이 신입생에 반영되지 않는다 (school.ts BUZZ)
 // 경기는 모두 자동 진행이다 (직접 지휘하는 교체·작전 타임·경기 중 전술 변경은 재지 않는다).
 import { readFileSync } from 'node:fs';
 import { tacticsRead, coachPoolOf, createCareer, hireCoach, playDay, playablePrefectures, prospectsOf, recruitChance, releaseCoach, seasonGoal, staffOf, today, toggleRecruitTarget } from '../../src/game/career/season.ts';
 import { hireBlock, needFor, slotsFor } from '../../src/game/coach/staff.ts';
 import { adviseTactics } from '../../src/game/coach/advice.ts';
 import { overall } from '../../src/game/match/engine.ts';
-import { PROGRAMS, setLineup, teamOverall } from '../../src/game/team/school.ts';
+import { BUZZ, PROGRAMS, setLineup, teamOverall } from '../../src/game/team/school.ts';
 import type { DayDecision } from '../../src/game/career/season.ts';
 import type { Career, ProgramKey } from '../../src/game/types.ts';
 
 const OFF = new Set((process.env.OFF ?? '').split(',').filter(Boolean));
 if (OFF.has('coach')) process.env.COACH = '0';
+if (OFF.has('buzz')) BUZZ.full = Infinity; // 성적의 소문(신입생 수준·에이스·유망주·학교 수준)을 끈다
 type Level = 'idle' | 'casual' | 'skilled' | 'expert' | 'planned';
 const LEVELS: Level[] = (process.env.LEVELS?.split(',') as Level[] | undefined) ?? ['idle', 'casual', 'skilled', 'expert'];
 const TEAM_MENU = ['shooting', 'inside', 'ballwork', 'defense', 'tactics'] as ProgramKey[];

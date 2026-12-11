@@ -314,7 +314,7 @@ function makeProspects(state: Career, rng: Rng): Prospect[] {
 
 export function recruitChance(state: Career, prospect: Prospect) {
   const prestige = state.teams[state.userTeamId].prestige;
-  return clamp(RECRUITING.base + RECRUITING.perLevel * (prestige - prospect.level) + RECRUITING.perTrust * ((state.trust ?? 50) - 50) + BUZZ.chance * (state.buzz ?? 0), 0.1, 0.95);
+  return clamp(RECRUITING.base + RECRUITING.perLevel * (prestige - prospect.level) + RECRUITING.perTrust * ((state.trust ?? 50) - 50) + BUZZ.chance * Math.min(1, state.buzz ?? 0), 0.1, 0.95);
 }
 
 // 올해의 유망주 목록 (예전 저장에는 없으므로 그 자리에서 만든다)
@@ -1448,7 +1448,7 @@ function endYear(state: Career, rng: Rng): YearSummary {
   const scouting = summary.final ? { joined: [], missed: [] } : resolveRecruiting(state, rng); // 평가로 신임이 바뀌기 전의 가능성으로 정한다
   summary.review = reviewYear(state, summary.final); // 올해 목표를 이뤘는지
   // 올해 성적의 소문: 곧 입학하는 신입생과, 내년 한 해 동안의 유망주 영입에 반영된다 (school.ts BUZZ)
-  state.buzz = buzzOf(state.yearTiers ?? []);
+  state.buzz = buzzOf(state.yearTiers ?? [], state.teams[state.userTeamId].tradition ?? 50);
   summary.buzz = state.buzz;
   if (summary.final) {
     recordAlumni(state, state.teams[state.userTeamId].players.filter((p) => p.year >= 3)); // 임기 마지막 해의 3학년도 이날 졸업한다
@@ -1470,7 +1470,7 @@ function endYear(state: Career, rng: Rng): YearSummary {
     // 그만큼 강한 신입생이 들어와 해남이 4~5년차에 전력 80을 넘겼다 (훈련·영입을 빼도 같았다. scripts/balance/difficulty.ts OFF)
     const achieved = mine && (summary.review.grade ?? 0) > 0;
     const rising = achieved && team.prestige < RISE.until;
-    const delta = (state.yearPoints[id] ?? 0) / comps + rng.gauss(0, 2) + (mine ? summary.review.prestigeBonus - (achieved && !rising ? RISE.bonus : 0) + (team.prestige < RISE.until ? BUZZ.prestige * (state.buzz ?? 0) : 0) : 0);
+    const delta = (state.yearPoints[id] ?? 0) / comps + rng.gauss(0, 2) + (mine ? summary.review.prestigeBonus - (achieved && !rising ? RISE.bonus : 0) + (team.prestige < RISE.until ? BUZZ.prestige * Math.min(1, state.buzz ?? 0) : 0) : 0);
     const pull = (50 + ((team.tradition ?? 50) - 50) * SEASON.traditionWeight - team.prestige) * SEASON.prestigeRegression;
     const kept = rising ? Math.max(0, pull) : pull;
     team.prestige = Math.round(clamp(team.prestige + delta + kept, 30, 75));

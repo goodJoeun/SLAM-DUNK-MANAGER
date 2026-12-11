@@ -169,12 +169,21 @@ export const recruitOvr = (prestige: number) => RECRUIT_MODEL.weakRest + (strong
 //   chance: 소문이 가득일 때 유망주가 올 가능성에 더해지는 값. ace: 에이스 신입생이 올 확률(RECRUIT_MODEL.aceChance)에 더해지는 값
 //   prestige: 강팀 수준 아래의 학교가 소문만큼 더 얻는 학교 수준 (season.ts endYear)
 // 강팀 수준을 넘지는 않는다: 이미 강팀인 학교(보통 신입생이 strong 이상)에는 아무 효과가 없다.
-export const BUZZ = { byTier: [0, 1, 2, 4, 5, 6], full: 6, chance: 0.15, ace: 0.4, prestige: 3 };
-export const buzzOf = (tiers: number[]) => clamp(tiers.reduce((sum, t) => sum + (BUZZ.byTier[t] ?? 0), 0) / BUZZ.full, 0, 1);
+// 무명 학교의 돌풍: 원래 수준(전통)이 낮은 학교일수록 같은 성적이 더 큰 화제가 된다 (전통 weakAt 이하면 underdog배 더, dogFrom 이상이면 그대로).
+//   그런 학교는 소문이 1을 넘어 쌓일 수도 있다(최대 1 + 무명 정도): 넘친 만큼 신입생이 강팀 신입생보다도 over까지 높아진다.
+//   하위권 학교는 부임 첫 두 해의 성적이 초라해 소문이 작았고, 그때 들어온 신입생이 4~5년차의 주축이라 임기 말 전력이 68~69에서 멈췄다
+export const BUZZ = { byTier: [0, 1, 2, 4, 5, 6], full: 6, chance: 0.15, ace: 0.4, prestige: 3, underdog: 1, over: 5, dogFrom: 56 };
+// dogFrom: 전통이 이 값 이상인 중상위권 학교에는 덤이 없다 (무림고(56)까지 주면 최적 운영의 전국 우승이 임기당 0.5회에서 1.3회가 됐다)
+export const underdogOf = (tradition: number) => clamp((BUZZ.dogFrom - tradition) / (BUZZ.dogFrom - RECRUIT_MODEL.weakAt), 0, 1);
+// tradition: 학교의 원래 수준. 주지 않으면 무명 학교의 덤이 없다
+export const buzzOf = (tiers: number[], tradition: number = RECRUIT_MODEL.strongAt) => {
+  const u = underdogOf(tradition);
+  return clamp((tiers.reduce((sum, t) => sum + (BUZZ.byTier[t] ?? 0), 0) * (1 + BUZZ.underdog * u)) / BUZZ.full, 0, 1 + u);
+};
 // 소문이 반영된 보통 신입생의 종합 능력치 기준
 export const buzzedOvr = (prestige: number, buzz = 0) => {
   const base = recruitOvr(prestige);
-  return base + buzz * Math.max(0, RECRUIT_MODEL.strong - base);
+  return base + Math.min(1, buzz) * Math.max(0, RECRUIT_MODEL.strong - base) + Math.max(0, buzz - 1) * BUZZ.over;
 };
 // 이 학교에 들어오는 보통 신입생의 수준 (newPlayer에 넘기는 값). 유망주 명단도 이 값을 기준으로 만든다.
 export function recruitLevel(prestige: number, buzz = 0) {
@@ -193,10 +202,10 @@ export function recruitClass(rng: Rng, state: Career, team: Team, size = SCHOOL.
     if (M.mode === 'tiered') {
       // 강팀(s=1)은 모두 고르게 높고, 약팀(s=0)은 에이스 한 명만 높다. 그 사이는 이어 붙인다.
       const s = recruitStrength(team.prestige);
-      const ace = i === 0 && rng.chance(M.aceChance + BUZZ.ace * buzz); // 에이스는 해마다 오지 않는다. 성적이 소문나면 더 자주 온다
+      const ace = i === 0 && rng.chance(M.aceChance + BUZZ.ace * Math.min(1, buzz)); // 에이스는 해마다 오지 않는다. 성적이 소문나면 더 자주 온다
       // 전년도 성적이 좋았으면 에이스가 아닌 신입생도 특급일 수 있다
       const bonus = !ace && starChance > 0 && rng.chance(starChance * M.starScale) ? clamp(rng.gauss(STAR_RECRUIT.bonus, STAR_RECRUIT.bonusSd), 6, 14) : 0;
-      const level = ace ? levelFor(M.weakAce + (strongOvr(team.prestige) - M.weakAce) * s) : recruitLevel(team.prestige, buzz) + bonus;
+      const level = ace ? levelFor(M.weakAce + (strongOvr(team.prestige) - M.weakAce) * s) + Math.max(0, buzz - 1) * BUZZ.over : recruitLevel(team.prestige, buzz) + bonus;
       p = newPlayer(rng, state, pos, level, 1, M.spread);
       star = bonus > 0 || (ace && s < 0.8); // 강팀의 첫 신입생은 남들과 같으므로 특급으로 표시하지 않는다
     } else {
