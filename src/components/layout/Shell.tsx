@@ -42,7 +42,8 @@ const MORE_KEYS = MORE.map((x) => x.key);
 
 // 휴대폰의 더보기 창: 아래쪽 탭에 없는 화면으로 간다. 지금 보고 있는 화면을 표시하고, 닫으면 더보기 버튼으로 초점이 돌아간다.
 // 화면 전체를 덮으므로 열려 있는 동안에는 뒤의 '계속' 버튼이 눌리지 않는다
-function MoreSheet({ current, onPick, onFeedback, onClose }: { current: ScreenKey | null; onPick: (key: ScreenKey) => void; onFeedback: () => void; onClose: () => void }) {
+// 휴대폰에는 옆 메뉴가 없으므로 '표지로 나가기'도 여기에 둔다 (다른 칸의 게임, 내보내기, 새 게임은 표지에서)
+function MoreSheet({ current, onPick, onFeedback, onExit, onClose }: { current: ScreenKey | null; onPick: (key: ScreenKey) => void; onFeedback: () => void; onExit: () => void; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   useDialog(box, onClose);
   return (
@@ -67,6 +68,11 @@ function MoreSheet({ current, onPick, onFeedback, onClose }: { current: ScreenKe
           <button onClick={onFeedback}>
             <Icon name="send" />
             <span><b>의견·버그 보내기</b><small>개선 의견이나 버그를 메일로 알려 주세요</small></span>
+            <Icon name="next" />
+          </button>
+          <button onClick={onExit}>
+            <Icon name="back" />
+            <span><b>표지로 나가기</b><small>게임은 저장됩니다 · 다른 게임 이어 하기·내보내기·새로 시작</small></span>
             <Icon name="next" />
           </button>
         </nav>
@@ -295,6 +301,8 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
           onClose={() => setMoreOpen(false)}
           onPick={(key) => { setMoreOpen(false); act('screen', key); }}
           onFeedback={() => { setMoreOpen(false); setFeedbackOpen(true); }}
+          // 창을 닫지 않고 바로 나간다: 닫으면(setMoreOpen) 게임을 비운 뒤에 이 화면이 한 번 더 그려져 멈춘다. 표지로 가면 이 창도 함께 사라진다
+          onExit={() => act('menu')}
         />
       )}
       {feedbackShown && !touring && <FeedbackModal context={feedbackContext} onClose={() => setFeedbackOpen(false)} />}

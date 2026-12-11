@@ -130,6 +130,9 @@ function RecruitPanel({ c, act }: { c: Career; act: Act }) {
         </table></div>
         )}
       </Panel>
+      <p className="hint m-only">
+        영입 목표는 {RECRUITING.maxTargets}명까지이고 학년이 바뀔 때 결과가 나옵니다. 학교 수준과 교장의 신임이 높을수록 잘 옵니다. 영입한 유망주는 정원 밖으로 받습니다.
+      </p>
       <p className="hint d-only">
         영입 목표는 {RECRUITING.maxTargets}명까지 정할 수 있고, 학년이 바뀔 때 결과가 나옵니다. 학교 수준({team.prestige})이 높을수록, 교장의 신임({c.trust ?? 50})이 클수록 잘 옵니다.
         영입한 유망주는 정원 밖으로 더 받으므로 다른 신입생 자리를 빼앗지 않습니다. 유망주는 모두 보통 신입생보다 낫고 잠재력도 높은 편이며, 수준이 높을수록 잘 오지 않습니다.

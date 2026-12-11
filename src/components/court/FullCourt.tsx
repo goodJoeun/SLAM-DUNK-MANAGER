@@ -3,6 +3,7 @@
 import { memo, useEffect, useState } from 'react';
 import { COURT } from '@/game/match/court';
 import type { Scene, ScenePlayer, Timeline } from '@/game/match/court';
+import { usePhone } from '@/components/shared/ui';
 
 export interface CourtAnimation {
   timeline: Timeline;
@@ -10,6 +11,25 @@ export interface CourtAnimation {
 }
 
 const ease = (f: number) => f * f * (3 - 2 * f);
+
+// 이름표가 겹치지 않게 보여 줄 선수를 고른다. 공을 가진 선수, 고른 선수, 우리 선수, 상대 선수 순으로
+// 자리를 차지하고, 이미 놓인 이름표와 겹치는 이름표는 숨긴다 (숨긴 선수도 누르거나 마우스를 올리면 이름이 보인다).
+// 다른 선수의 동그라미에 가려지는 이름표도 숨긴다.
+// size: 글자 크기, drop: 선수 중심에서 이름표 가운데까지의 아래쪽 거리 (코트 단위). 휴대폰에서는 글자가 커서 더 잘 겹친다
+function visibleLabels(players: ScenePlayer[], labels: Record<string, string>, first: (string | null | undefined)[], mySide: number, size: number, drop: number) {
+  const rank = (p: ScenePlayer) => { const i = first.indexOf(p.id); return i >= 0 ? i : p.side === mySide ? first.length : first.length + 1; };
+  const placed: { x: number; y: number; w: number }[] = [];
+  const shown = new Set<string>();
+  for (const p of [...players].sort((a, b) => rank(a) - rank(b))) {
+    const w = (labels[p.id] ?? '').length * size;
+    if (!w) continue;
+    if (placed.some((q) => Math.abs(q.x - p.x) < (q.w + w) / 2 + size * 0.2 && Math.abs(q.y - p.y) < size * 1.15)) continue;
+    if (players.some((q) => q !== p && Math.abs(q.x - p.x) < w / 2 + 0.4 && Math.abs(q.y - (p.y + drop)) < 0.4 + size * 0.45)) continue;
+    placed.push({ x: p.x, y: p.y, w });
+    shown.add(p.id);
+  }
+  return shown;
+}
 
 // 타임라인의 t(ms) 시점 장면
 export function sampleTimeline(tl: Timeline, t: number): Scene {
@@ -108,6 +128,9 @@ export default function FullCourt({ anim, scene, colors, labels, faces, mySide, 
   const frame = anim ? sampleTimeline(anim.timeline, Math.max(0, now - anim.startAt)) : { ...scene, caption: undefined };
   const { ball } = frame;
   const z = ball.z ?? 0;
+  const phone = usePhone();
+  // 이름표 위치: y=1.0 줄에 글자를 쓰고, 휴대폰에서는 0.78 더 내린다 (globals.css .fullcourt .nm)
+  const named = visibleLabels(frame.players, labels, [ball.holder, selected], mySide, phone ? 0.98 : 0.5, phone ? 1.42 : 0.83);
 
   return (
     <svg className="fullcourt" viewBox={`-1.2 -1.4 ${COURT.length + 2.4} ${COURT.width + 2.8}`} role="img" aria-label="풀코트 위 선수와 공의 위치">
@@ -141,8 +164,8 @@ export default function FullCourt({ anim, scene, colors, labels, faces, mySide, 
                 <text className="badge-no" x="0.36" y="0.45">{p.slot + 1}</text>
               </g>
             ) : <text className="no" y="0.15">{p.slot + 1}</text>}
-            {/* 이름표가 겹치지 않게 상대는 공을 가진 선수만 이름을 보여 준다 (나머지는 마우스를 올리면 보인다) */}
-            <text className={`nm ${mine ? 'mine' : ''}`} y="1.0">{labels[p.id] ?? ''}</text>
+            {/* 이름표는 겹치지 않는 것만 보여 준다 (visibleLabels). 나머지는 마우스를 올리면 보인다 */}
+            {named.has(p.id) && <text className={`nm ${mine ? 'mine' : ''}`} y="1.0">{labels[p.id] ?? ''}</text>}
             <title>{labels[p.id] ?? ''}</title>
           </g>
         );

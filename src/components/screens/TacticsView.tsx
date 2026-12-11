@@ -193,6 +193,65 @@ export default function TacticsView({ S, act }: ViewProps) {
     setPicked(null);
   };
 
+  // 휴대폰과 넓은 화면에 함께 쓰는 조각: 상대가 전술을 읽는다는 경고, 집중 마크, 이 전술의 체력 부담
+  const readNotice = read.repeats >= READ.free && (
+    <div className={`notice ${read.bonus > 0 ? 'bad' : ''}`} style={{ marginBottom: 8 }}>
+      <b>{read.bonus > 0 ? '상대가 우리 전술을 읽고 있습니다' : '같은 전술이 이어지고 있습니다'}</b> · 최근 공식전 {READ.window}경기 중 {read.repeats}경기에 지금의 공격 중심·수비를 썼습니다.
+      {read.bonus > 0
+        ? ` 다음 공식전에서 상대의 능력치가 +${read.bonus.toFixed(1)} 오릅니다. 공격 중심이나 수비를 바꾸면 풀립니다 (템포만 바꿔서는 풀리지 않습니다).`
+        : ` 한 번 더 쓰면 상대가 대비해 옵니다 (경기마다 상대 능력치 +${READ.perRepeat}, 최대 +${READ.max}).`}
+    </div>
+  );
+  const denyPanel = (
+    <Panel title="집중 마크" action={<span className="hint">{denyOpp ? `다음 상대 · ${denyOpp.name}` : '다음 상대 미정'}</span>}>
+      {denyOpp ? (
+        <div className="stack" style={{ gap: 8 }}>
+          <div className="controls">
+            <label className="hint">막을 상대 선수
+              <Select options={denyTargets} value={denyTarget ? t.denyPlayerId : ''} onChange={(v) => act('denyPlan', 'denyPlayerId', v)}><option value="">없음</option></Select>
+            </label>
+            {denyTarget && (
+              <label className="hint">마크 담당
+                <Select options={denyMarkers} value={t.denyDefenderId} onChange={(v) => act('denyPlan', 'denyDefenderId', v)}><option value="">같은 자리 선수</option></Select>
+              </label>
+            )}
+          </div>
+          {denyTarget && recommend && (
+            <p className="hint" style={{ margin: 0 }}>
+              {power(recommend) >= SOLID_MARK
+                ? <>추천 담당: <b>{recommend.name}</b> (마크 효과 {power(recommend)}){benchPick && ' · 벤치 선수라 선발로 세우거나 경기 중 교체로 넣어야 합니다'}</>
+                : <>{denyTarget.name}을(를) 확실히 막을 선수가 없습니다. 그나마 <b>{recommend.name}</b> (마크 효과 {power(recommend)}) · 대상을 조금만 묶습니다</>}
+              {t.denyDefenderId !== recommend.id && <>{' '}<button className="btn small" onClick={() => act('denyPlan', 'denyDefenderId', recommend.id)}>{recommend.name}에게 맡기기</button></>}
+            </p>
+          )}
+          <p className="hint" style={{ margin: 0 }}>
+            담당이 대상을 따라다니며 슛 기회와 성공률을 줄입니다. 마크 효과는 담당의 대인 수비·수비IQ·스피드·키·힘을 대상과 견준 값(100이 대등)이고, 확실히 앞서는 수비수가 아니면 큰 효과가 없습니다.
+            담당은 체력이 빨리 닳고 공격이 조금 무뎌지며, 못 막는 만큼 상대의 다른 선수들이 편해집니다. 이 경기가 끝나면 풀립니다.
+          </p>
+        </div>
+      ) : (
+        <p className="hint" style={{ margin: 0 }}>다음 상대가 정해지면 그 팀 선수 중에서 집중 마크할 선수와 담당을 고를 수 있습니다. 경기 중에도 바꿀 수 있습니다.</p>
+      )}
+    </Panel>
+  );
+  const loadPanel = (
+    <Panel title="이 전술의 부담" action={<span className="hint">{DEFENSE[defense]} · {PACE.find(([k]) => k === pace)?.[1]} 템포</span>}>
+      <div className="load">
+        <div><small>체력 소모</small><b className={load.drain > 1.2 ? 'bad' : load.drain < 0.95 ? 'good' : ''}>×{load.drain.toFixed(2)}</b><span>맨투맨·보통 템포 대비 {pctDelta(load.drain) || '같음'}</span></div>
+        <div><small>파울</small><b className={load.foul > 1 ? 'bad' : load.shootingFoul < 1 ? 'good' : ''}>{pctDelta(load.foul) || pctDelta(load.shootingFoul) || '기본'}</b><span>{load.foul > 1 ? '압박하다 나오는 파울' : load.shootingFoul < 1 ? '슈팅 파울이 줄어듭니다' : '늘거나 줄지 않습니다'}</span></div>
+        <div><small>선발이 버티는 시간</small><b className={heavy ? 'bad' : ''}>약 {Math.round(lastingAvg)}분</b><span>쉬지 않고 뛰어 체력 {tiredAt}까지 · 평균</span></div>
+      </div>
+      <p className="hint">
+        가장 먼저 지치는 선수: {lasting.slice(0, 2).map((x) => `${x.name} 약 ${Math.round(x.min)}분`).join(', ')}. 지금 컨디션과 지구력으로 어림한 값이고, 경기는 40분입니다.
+      </p>
+      {heavy && (
+        <p className="notice bad" style={{ margin: '8px 0 0' }}>
+          이 전술로는 선발이 전반(20분)을 다 뛰기 어렵습니다. 벤치를 자주 돌리거나, 템포를 늦추거나, 존 수비처럼 덜 지치는 수비를 함께 고려하세요.
+        </p>
+      )}
+    </Panel>
+  );
+
   return (
     <div className="page">
       <PageTitle title="전술" sub={phone ? '경기 중에도 바꿀 수 있습니다.' : '경기 시작 때 적용됩니다. 직접 지휘하는 경기에서는 도중에 바꿀 수 있습니다.'}>
@@ -206,6 +265,7 @@ export default function TacticsView({ S, act }: ViewProps) {
       <div className="split">
         {phone ? pane === 'plan' && (
           <div className="stack">
+            {readNotice}
             <Panel title="코치 추천">
               <div className="advice">
                 <Icon name="bulb" />
@@ -225,18 +285,13 @@ export default function TacticsView({ S, act }: ViewProps) {
             <Panel title="우리 전술">
               <TacticSelects tactics={t} onChange={(key, value) => act('tactic', key, value)} />
             </Panel>
+            {loadPanel}
+            {denyPanel}
           </div>
         ) : (
         <div className="stack">
           <Panel title="코치 조언">
-            {read.repeats >= READ.free && (
-              <div className={`notice ${read.bonus > 0 ? 'bad' : ''}`} style={{ marginBottom: 8 }}>
-                <b>{read.bonus > 0 ? '상대가 우리 전술을 읽고 있습니다' : '같은 전술이 이어지고 있습니다'}</b> · 최근 공식전 {READ.window}경기 중 {read.repeats}경기에 지금의 공격 중심·수비를 썼습니다.
-                {read.bonus > 0
-                  ? ` 다음 공식전에서 상대의 능력치가 +${read.bonus.toFixed(1)} 오릅니다. 공격 중심이나 수비를 바꾸면 풀립니다 (템포만 바꿔서는 풀리지 않습니다).`
-                  : ` 한 번 더 쓰면 상대가 대비해 옵니다 (경기마다 상대 능력치 +${READ.perRepeat}, 최대 +${READ.max}).`}
-              </div>
-            )}
+            {readNotice}
             <div className="advice">
               <Icon name="bulb" />
               <div className="stack" style={{ gap: 4 }}>
@@ -271,51 +326,8 @@ export default function TacticsView({ S, act }: ViewProps) {
           <Panel title="템포">
             <Choice options={PACE} short={PACE_SHORT} info={PACE_INFO} tags={PACE_TAGS} value={pace} onChange={(v) => act('tactic', 'pace', v)} />
           </Panel>
-          <Panel title="집중 마크" action={<span className="hint">{denyOpp ? `다음 상대 · ${denyOpp.name}` : '다음 상대 미정'}</span>}>
-            {denyOpp ? (
-              <div className="stack" style={{ gap: 8 }}>
-                <div className="controls">
-                  <label className="hint">막을 상대 선수
-                    <Select options={denyTargets} value={denyTarget ? t.denyPlayerId : ''} onChange={(v) => act('denyPlan', 'denyPlayerId', v)}><option value="">없음</option></Select>
-                  </label>
-                  {denyTarget && (
-                    <label className="hint">마크 담당
-                      <Select options={denyMarkers} value={t.denyDefenderId} onChange={(v) => act('denyPlan', 'denyDefenderId', v)}><option value="">같은 자리 선수</option></Select>
-                    </label>
-                  )}
-                </div>
-                {denyTarget && recommend && (
-                  <p className="hint" style={{ margin: 0 }}>
-                    {power(recommend) >= SOLID_MARK
-                      ? <>추천 담당: <b>{recommend.name}</b> (마크 효과 {power(recommend)}){benchPick && ' · 벤치 선수라 선발로 세우거나 경기 중 교체로 넣어야 합니다'}</>
-                      : <>{denyTarget.name}을(를) 확실히 막을 선수가 없습니다. 그나마 <b>{recommend.name}</b> (마크 효과 {power(recommend)}) · 대상을 조금만 묶습니다</>}
-                    {t.denyDefenderId !== recommend.id && <>{' '}<button className="btn small" onClick={() => act('denyPlan', 'denyDefenderId', recommend.id)}>{recommend.name}에게 맡기기</button></>}
-                  </p>
-                )}
-                <p className="hint" style={{ margin: 0 }}>
-                  담당이 대상을 따라다니며 슛 기회와 성공률을 줄입니다. 마크 효과는 담당의 대인 수비·수비IQ·스피드·키·힘을 대상과 견준 값(100이 대등)이고, 확실히 앞서는 수비수가 아니면 큰 효과가 없습니다.
-                  담당은 체력이 빨리 닳고 공격이 조금 무뎌지며, 못 막는 만큼 상대의 다른 선수들이 편해집니다. 이 경기가 끝나면 풀립니다.
-                </p>
-              </div>
-            ) : (
-              <p className="hint" style={{ margin: 0 }}>다음 상대가 정해지면 그 팀 선수 중에서 집중 마크할 선수와 담당을 고를 수 있습니다. 경기 중에도 바꿀 수 있습니다.</p>
-            )}
-          </Panel>
-          <Panel title="이 전술의 부담" action={<span className="hint">{DEFENSE[defense]} · {PACE.find(([k]) => k === pace)?.[1]} 템포</span>}>
-            <div className="load">
-              <div><small>체력 소모</small><b className={load.drain > 1.2 ? 'bad' : load.drain < 0.95 ? 'good' : ''}>×{load.drain.toFixed(2)}</b><span>맨투맨·보통 템포 대비 {pctDelta(load.drain) || '같음'}</span></div>
-              <div><small>파울</small><b className={load.foul > 1 ? 'bad' : load.shootingFoul < 1 ? 'good' : ''}>{pctDelta(load.foul) || pctDelta(load.shootingFoul) || '기본'}</b><span>{load.foul > 1 ? '압박하다 나오는 파울' : load.shootingFoul < 1 ? '슈팅 파울이 줄어듭니다' : '늘거나 줄지 않습니다'}</span></div>
-              <div><small>선발이 버티는 시간</small><b className={heavy ? 'bad' : ''}>약 {Math.round(lastingAvg)}분</b><span>쉬지 않고 뛰어 체력 {tiredAt}까지 · 평균</span></div>
-            </div>
-            <p className="hint">
-              가장 먼저 지치는 선수: {lasting.slice(0, 2).map((x) => `${x.name} 약 ${Math.round(x.min)}분`).join(', ')}. 지금 컨디션과 지구력으로 어림한 값이고, 경기는 40분입니다.
-            </p>
-            {heavy && (
-              <p className="notice bad" style={{ margin: '8px 0 0' }}>
-                이 전술로는 선발이 전반(20분)을 다 뛰기 어렵습니다. 벤치를 자주 돌리거나, 템포를 늦추거나, 존 수비처럼 덜 지치는 수비를 함께 고려하세요.
-              </p>
-            )}
-          </Panel>
+          {denyPanel}
+          {loadPanel}
         </div>
         )}
 
