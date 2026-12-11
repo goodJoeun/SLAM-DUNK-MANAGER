@@ -5,6 +5,7 @@
 //   1) beginPossession: 엔진을 한 공격권 진행하고 코트 연출(타임라인)을 만든다. 화면 점수·중계는 아직 그대로 둔다.
 //   2) reveal: 연출이 끝나면 점수·중계·알림을 드러낸다. 그래야 슛이 들어가기 전에 점수가 먼저 바뀌지 않는다.
 import type { UserMatch } from '@/game/career/season';
+import type { TalkResult } from '@/game/match/talk';
 import type { Scene } from '@/game/match/court';
 import type { BoxTeam, GameView, LogEvent, PlayerView, StepResult } from '@/game/types';
 import { choreograph, tipOffScene } from '@/components/court/choreo';
@@ -121,6 +122,7 @@ export interface ActiveMatch extends UserMatch {
   possessions: number;
   logMark: number; // 엔진 중계 기록에서 화면이 이미 연출에 반영한 위치
   endSeen: boolean; // 경기 종료 창을 닫았는지
+  talk?: TalkResult | null; // 하프타임 한마디의 결과 (한 경기에 한 번)
   counter: number; // 이 경기를 만들기 직전의 career.counter. 이어 할 때 같은 값에서 다시 만들어야 같은 경기가 된다
 }
 

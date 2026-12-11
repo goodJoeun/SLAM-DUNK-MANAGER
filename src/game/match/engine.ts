@@ -11,10 +11,12 @@
 //                   game.result()          박스스코어
 
 import { makeRng } from '../rng.ts';
+import { halftimeTalk } from './talk.ts';
+import type { TalkKey, TalkResult } from './talk.ts';
 import type { Rng } from '../rng.ts';
 import type {
   BasePlayer, Composites, Defense, EngineTeam, EventInfo, GameOptions, GameResult, GameView, LogEvent, PlayerView,
-  RatingKey, Ratings, ShotType, StatLine, StepResult, Tactics,
+  RatingKey, Ratings, ShotType, StatLine, StepResult, Tactics, TraitKey,
 } from '../types.ts';
 
 // ---- 조정 계수: 밸런스는 여기서만 만진다 ----
@@ -286,6 +288,7 @@ interface GamePlayer {
   rank: number; // 교체 판단에 쓰는 가치. 선발은 감독이 고른 선수이므로 벤치보다 낮게 보지 않는다
   form: number; // 당일 컨디션 보정 (일관성에 따른 기복 + 사기)
   clutch: boolean; // 승부사
+  trait?: TraitKey; // 성격 (하프타임 한마디에 반응이 다르다)
   energy: number; // 0~1
   fit: number; // 그날 컨디션에 따른 경기력 배율 (경기 중에는 변하지 않는다)
   injured: boolean;
@@ -330,7 +333,7 @@ function setupTeam(team: EngineTeam, rng: Rng, auto: boolean, prep = 0): GameTea
       id: p.id, name: p.name, pos: p.pos, c: composites(prepared(p, prep)), raw: p.ratings, ovr: overall(p),
       rank: i < 5 ? Math.max(overall(p), benchBest * 1.05) : overall(p),
       form: rng.gauss(0, T.formSd + T.formInconsistency * (1 - consistency)) + (T.moraleForm * ((p.morale ?? 60) - 60)) / 40,
-      clutch: p.trait === 'clutch',
+      clutch: p.trait === 'clutch', trait: p.trait,
       energy: startEnergy(p.condition), fit: conditionPlay(p.condition),
       injured: (p.injuredDays ?? 0) > 0,
       since: 0, stat: emptyLine(), starter: i < 5, home: i < 5 ? i : -1,
@@ -359,6 +362,7 @@ export function createGame(homeTeam: EngineTeam, awayTeam: EngineTeam, opts: Gam
   let clock = T.periodSeconds;
   let now = 0; // 경기 시작부터 흐른 시간(초)
   let finished = false;
+  const talked: (TalkKey | null)[] = [null, null]; // 하프타임 한마디 (팀마다 한 번)
 
   const say = (team: GameTeam, text: string, info?: EventInfo) => {
     if (!opts.log) return;
@@ -816,6 +820,16 @@ export function createGame(homeTeam: EngineTeam, awayTeam: EngineTeam, opts: Gam
     },
     playToEnd(): GameResult { while (step()); return this.result(); },
     setAuto(side: number, auto: boolean) { teams[side].auto = auto; },
+    // 하프타임 한마디: 전반이 끝나고 3쿼터의 첫 공격권 전에만, 팀마다 한 번. 선수들의 후반 경기력(form)이 바뀐다
+    talk(side: number, kind: TalkKey): TalkResult | null {
+      if (finished || period !== 3 || clock < T.periodSeconds || talked[side]) return null;
+      const team = teams[side];
+      const result = halftimeTalk(kind, team.score - teams[1 - side].score, team.players.map((p) => ({ name: p.name, trait: p.trait, onCourt: team.court.includes(p) })));
+      team.players.forEach((p, i) => { p.form += result.deltas[i]; });
+      talked[side] = kind;
+      return result;
+    },
+    talkedAt(side: number) { return talked[side]; },
     setTactics(side: number, patch: Partial<Tactics>) { Object.assign(teams[side].tactics, patch); },
     // 직접 교체. 성공하면 true
     substitute(side: number, outId: string, inId: string) {

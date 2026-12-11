@@ -14,6 +14,8 @@ import type {
   Career, DayReport, Defense, Farewell, Focus, GrowthEvent, InjuryEvent, IntensityKey, NameStyle, PlayerRole, PrepInfo, ProgramKey, Tactics,
 } from '@/game/types';
 import { callsOf, recording, replay } from '@/game/match/replay';
+import { TALKS } from '@/game/match/talk';
+import type { TalkKey } from '@/game/match/talk';
 import type { Call } from '@/game/match/replay';
 import { BREAK_MS, DEFAULT_PREFS, FEED_LIMIT, SPEEDS, TIRED_LEVELS, addNote, advanceMatch, beginPossession, logChange, newMatch, periodLabel, reveal } from './live';
 import { DEFENSE, DEFENSE_ROLE, FOCUS, OFFENSE_ROLE, PACE } from '@/components/shared/ui';
@@ -113,7 +115,7 @@ interface MatchSave {
   counter: number;
   calls: Call[];
   score: [number, number]; // 재생한 결과가 저장할 때와 같은지 확인한다
-  ui: Pick<ActiveMatch, 'notes' | 'flags' | 'periodMark' | 'breakInfo' | 'pause' | 'pauseFix' | 'endSeen' | 'scene' | 'lastEnd'>;
+  ui: Pick<ActiveMatch, 'notes' | 'flags' | 'periodMark' | 'breakInfo' | 'pause' | 'pauseFix' | 'endSeen' | 'scene' | 'lastEnd' | 'talk'>;
 }
 
 // 경기가 한 공격권 진행되거나 감독이 손을 쓸 때마다 부른다. 경기가 없으면 저장해 둔 것을 지운다.
@@ -129,7 +131,7 @@ function saveMatch(S: GameState) {
     v: 1, year: S.career.year, dayIndex: S.career.dayIndex, home: m.home, away: m.away, counter: m.counter, calls, score: [score.home, score.away],
     ui: {
       notes: m.notes, flags: m.flags, periodMark: m.periodMark, breakInfo: m.breakInfo, pause: m.pause, pauseFix: m.pauseFix,
-      endSeen: m.endSeen, scene: m.scene, lastEnd: m.lastEnd,
+      endSeen: m.endSeen, scene: m.scene, lastEnd: m.lastEnd, talk: m.talk,
     },
   };
   writeJson(matchKey(S.slot), data);
@@ -744,6 +746,14 @@ const actions = {
     m.playing = false;
     m.interlude = null;
     if (!m.pending && m.timer) { clearTimeout(m.timer); m.timer = null; }
+  },
+  // 하프타임 한마디 (전반이 끝난 뒤 3쿼터 전에 한 번)
+  talk({ S }: Ctx, kind: TalkKey) {
+    const m = matchOf(S);
+    const r = m.game.talk(m.side, kind);
+    if (!r) return;
+    m.talk = r;
+    addNote(m, m.game.view(), 'info', `하프타임 한마디 · ${TALKS[kind].label}: ${r.lines[0]}`);
   },
   autosub({ S }: Ctx) { const m = matchOf(S); m.game.setAuto(m.side, !m.game.view().teams[m.side].auto); },
   // AI 코치에게 맡기고 건너뛴다. scope가 'period'면 이번 쿼터 끝까지만, 'game'이면 경기 끝까지.

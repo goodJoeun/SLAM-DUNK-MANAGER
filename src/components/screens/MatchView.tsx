@@ -4,6 +4,8 @@ import { aceIndex, denyOutlook, tacticLoad } from '@/game/match/engine';
 import { today } from '@/game/career/season';
 import type { BoxPlayer, BoxTeam, PlayerRole, PlayerView, RatingKey, Tactics, TeamView } from '@/game/types';
 import type { ActiveMatch } from '@/state/useGame';
+import { TALKS } from '@/game/match/talk';
+import type { TalkKey, TalkResult } from '@/game/match/talk';
 import { ALERTS, FEED_MODES, FRESH_ENERGY, KEY_EVENT, SPEEDS, TIRED_LEVELS, breakLabel, periodLabel, teamTotals } from '@/state/live';
 import type { AlertKey, BreakInfo, FeedMode, SpeedKey } from '@/state/live';
 import FullCourt from '@/components/court/FullCourt';
@@ -147,13 +149,15 @@ function Matchups({ mine, opp, faces, roster, onInfo, onDeny }: {
 }
 
 // 쿼터 사이 휴식 화면: 방금 끝난 쿼터의 기록과, 다음 쿼터 전에 살펴볼 것들
-function BreakPanel({ info, mine, opp, side, tiredAt, onResume }: {
+function BreakPanel({ info, mine, opp, side, tiredAt, onResume, talk, onTalk }: {
   info: BreakInfo;
   mine: TeamView;
   opp: TeamView;
   side: number;
   tiredAt: number;
   onResume: () => void;
+  talk?: TalkResult | null;
+  onTalk: (kind: TalkKey) => void;
 }) {
   const me = info.quarter[side];
   const them = info.quarter[1 - side];
@@ -192,6 +196,26 @@ function BreakPanel({ info, mine, opp, side, tiredAt, onResume }: {
           <li><span className="muted">남은 작전 타임</span><span>{mine.timeoutsLeft}회</span></li>
         </ul>
       </div>
+      {info.period === 2 && (
+        <div className="talk">
+          <b>하프타임 한마디</b>
+          {talk ? (
+            <ul className="lines">{talk.lines.map((line) => <li key={line}><span>{line}</span></li>)}</ul>
+          ) : (
+            <>
+              <div className="talk-opts">
+                {(Object.keys(TALKS) as TalkKey[]).map((k) => (
+                  <button key={k} className="btn small" onClick={() => onTalk(k)} title={TALKS[k].hint}>{TALKS[k].label}</button>
+                ))}
+              </div>
+              <p className="hint" style={{ margin: 0 }}>
+                한 번만 할 수 있고, 점수 차와 선수의 성격에 따라 후반 경기력이 오르내립니다. 앞설 때는 칭찬, 접전에는 다독임, 뒤질 때는 다그침이 대개 잘 듣지만
+                기분파는 다그치면 주눅 들고, 코트 위에 리더가 있으면 선수들끼리 풀게 둬도 됩니다. 아무 말 없이 시작해도 됩니다.
+              </p>
+            </>
+          )}
+        </div>
+      )}
       <p className="hint">쉬는 시간입니다. 전술을 손보고, 코트 위 선수를 눌러 교체한 뒤 다음 쿼터를 시작하세요.</p>
     </div>
   );
@@ -727,7 +751,7 @@ export default function MatchView({ S, act, match: m }: ViewProps & { match: Act
       {/* 쿼터 사이 휴식: 휴대폰에서는 여기(코트 위쪽)에 끼워 넣고, 넓은 화면에서는 코트 위에 겹쳐 띄운다 (아래 break-over) */}
       {onBreak && !v.finished && (
         <div className="break-flow">
-          <BreakPanel info={m.breakInfo!} mine={mine} opp={opp} side={m.side} tiredAt={prefs.tiredAt} onResume={() => act('play')} />
+          <BreakPanel info={m.breakInfo!} mine={mine} opp={opp} side={m.side} tiredAt={prefs.tiredAt} onResume={() => act('play')} talk={m.talk} onTalk={(k) => act('talk', k)} />
         </div>
       )}
 
@@ -741,7 +765,7 @@ export default function MatchView({ S, act, match: m }: ViewProps & { match: Act
             {/* 넓은 화면: 휴식 요약을 코트 위에 겹쳐서, 코트와 그 아래가 밀려 내려가지 않게 한다 */}
             {onBreak && !v.finished && (
               <div className="break-over">
-                <BreakPanel info={m.breakInfo!} mine={mine} opp={opp} side={m.side} tiredAt={prefs.tiredAt} onResume={() => act('play')} />
+                <BreakPanel info={m.breakInfo!} mine={mine} opp={opp} side={m.side} tiredAt={prefs.tiredAt} onResume={() => act('play')} talk={m.talk} onTalk={(k) => act('talk', k)} />
               </div>
             )}
             <div className="court-stick">
