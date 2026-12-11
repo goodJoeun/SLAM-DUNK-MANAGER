@@ -5,6 +5,7 @@ import { scoutReport } from '@/game/coach/scouting';
 import { reviewMatch } from '@/game/match/review';
 import type { ScoutSection } from '@/game/coach/scouting';
 import { PROGRAMS, INTENSITY, teamOverall } from '@/game/team/school';
+import { CAPTAIN, josa } from '@/game/team/people';
 import { GRUDGE, PREPARATION, RECRUITING, campaignYears, prospectsOf, recruitChance, seasonGoal, today } from '@/game/career/season';
 import { originalsEntering } from '@/game/team/dataset';
 import type { BoxTeam, Career, CompetitionResult, DayReport, Farewell, GrowthEvent, InjuryEvent, YearReview } from '@/game/types';
@@ -228,6 +229,18 @@ export function buildMessages(
       title: `부상 보고: ${r.injuries.map((i) => i.name).join(', ')}`,
       summary: r.injuries.map((i) => `${i.name} ${i.days}일 결장`).join(' · '),
       injuries: r.injuries,
+    });
+  }
+
+  // 부원들이 새 주장을 뽑았다
+  if (r.captain) {
+    out.push({
+      ...when, kind: 'event', from: '부원들', title: `새 주장 · ${r.captain}`, summary: `부원들이 ${josa(r.captain, "을", "를")} 주장으로 뽑았습니다. 선수 카드에서 바꿀 수 있습니다.`,
+      body: [
+        `부원들이 ${josa(r.captain, "을", "를")} 새 주장으로 뽑았습니다.`,
+        '주장이 선발로 뛰면 진 경기 뒤 팀 사기가 덜 떨어지고, 주장의 기분은 날마다 부원들에게 번집니다.',
+        `다른 선수에게 맡기려면 그 선수의 카드에서 '주장으로 세우기'를 누르세요. 물러나는 주장은 서운해합니다 (사기 -${CAPTAIN.change}).`,
+      ],
     });
   }
 

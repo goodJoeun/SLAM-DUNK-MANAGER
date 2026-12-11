@@ -28,7 +28,7 @@ import type { Outlook } from './competition.ts';
 import { DATASETS, SUCCESSION, buildSchool, enrollOriginals, seasonPart } from '../team/dataset.ts';
 import { keyMoments, playerRating } from '../match/review.ts';
 import { aiStaffEffects, hireBlock, makeCandidates, staffEffects, starterStaff } from '../coach/staff.ts';
-import { MORALE, addMorale, dropPromises, moraleAfterMatch, moraleAfterTraining, moraleOvernight, rollEvent, settleMinutePromises, settleResultPromises, tacticKey } from '../team/people.ts';
+import { MORALE, addMorale, dropPromises, ensureCaptain, moraleAfterMatch, moraleAfterTraining, moraleOvernight, rollEvent, settleMinutePromises, settleResultPromises, tacticKey } from '../team/people.ts';
 import type { TacticPick } from '../team/people.ts';
 import type { Rng } from '../rng.ts';
 import type { Game } from '../match/engine.ts';
@@ -167,6 +167,7 @@ export function createCareer({ seed = 1, userTeamIndex = 0, dataset = null, name
   state.userTeamId = state.regionIds[userTeamIndex];
   state.startPrestige = state.teams[state.userTeamId].prestige;
   startSeason(state);
+  ensureCaptain(state);
   return state;
 }
 
@@ -599,7 +600,7 @@ function playMatch(state: Career, ctx: DayContext, home: string, away: string, o
     const result = applyMatch(ctx.rng, state.teams[id], g.box[side], strength[1 - side], official);
     if (id === state.userTeamId) {
       const minutes = Object.fromEntries(g.box[side].players.map((p) => [p.id, p.sec]));
-      moraleAfterMatch(state.teams[id], minutes, match.winner === id, official, strength[1 - side] - strength[side]);
+      moraleAfterMatch(state.teams[id], minutes, match.winner === id, official, strength[1 - side] - strength[side], state.captain);
       const kept = settleMinutePromises(state, state.teams[id], minutes);
       if (kept.length) (ctx.report.promises ??= []).push(...kept);
       ctx.report.userBox = g.box;
@@ -1219,6 +1220,9 @@ export function playDay(state: Career, decision: DayDecision = {}): DayReport | 
     competitionEnd: null, yearEnd: null, scout: null,
   };
   const ctx: DayContext = { rng: rngFor(state), pre: decision.match ?? null, played: new Set(), report };
+  // 주장이 졸업했으면(또는 예전 저장이면) 부원들이 새 주장을 뽑는다
+  const named = ensureCaptain(state);
+  if (named) report.captain = named.name;
   recordTrend(state, state.dayIndex); // 처음 보는 선수는 오늘 일과 전의 값이 기준점이 된다
 
   if (day.type === 'official') {
@@ -1258,7 +1262,7 @@ export function playDay(state: Career, decision: DayDecision = {}): DayReport | 
     overnight(state.teams[id]);
     setLineup(state.teams[id]);
   }
-  moraleOvernight(state.teams[state.userTeamId]);
+  moraleOvernight(state.teams[state.userTeamId], state.captain);
   delete state.forcedRest;
   delete state.event; // 고르지 않고 넘어간 사건은 사라진다
   recordTrend(state, state.dayIndex + 1);

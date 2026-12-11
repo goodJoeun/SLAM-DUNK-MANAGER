@@ -7,7 +7,7 @@ import { useEffect, useReducer, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { careerRecord, createCareer, hireCoach, pickPractice, releaseCoach, today, playDay, playableSchoolIds, prepareUserMatch, toggleRecruitTarget } from '@/game/career/season';
 import { setLineup, upgradeCareer } from '@/game/team/school';
-import { meetPlayer, resolveEvent } from '@/game/team/people';
+import { appointCaptain, meetPlayer, resolveEvent } from '@/game/team/people';
 import type { DayDecision } from '@/game/career/season';
 import { INTENSITY, PROGRAMS } from '@/game/team/school';
 import type {
@@ -706,6 +706,11 @@ const actions = {
   practice({ S }: Ctx, id: string) {
     if (S.match) return;
     if (pickPractice(careerOf(S), id)) save(S);
+  },
+  // 주장을 바꾼다 (people.ts appointCaptain)
+  captain({ S }: Ctx, id: string) {
+    const p = userTeam(S).players.find((x) => x.id === id);
+    if (p && appointCaptain(careerOf(S), p)) save(S);
   },
   meet({ S }: Ctx, id: string, kind: MeetKey) {
     const career = careerOf(S);

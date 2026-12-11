@@ -418,6 +418,8 @@ export interface Career {
   dayIndex: number;
   prep?: Record<string, number>; // 다음 공식전 상대별 분석 일수 (대회가 바뀌면 비운다)
   lastOfficialGame?: { id: string; won: boolean }; // 이번 대회에서 우리의 마지막 공식전 (대회가 끝나면 우리를 떨어뜨린 학교를 적는다)
+  captain?: string; // 주장 (선수 id). 없거나 졸업했으면 부원들이 새로 정한다 (people.ts ensureCaptain)
+  captainSince?: { year: number; day: number }; // 감독이 주장을 정한 날 (CAPTAIN.gap일 안에는 다시 바꿀 수 없다)
   tacticLog?: string[]; // 최근 공식전에서 내 팀이 쓴 전술(공격 중심/수비). 같은 전술을 되풀이하면 상대가 읽는다 (season.ts READ)
   goal?: { tier: number; times?: number }; // 교장이 정한 올해 목표: 세 대회 중 times번(없으면 1) 이상 tier 등급의 성적
   yearTiers?: number[]; // 올해 끝난 대회들에서 우리 학교의 성적 등급 (끝난 순서)
@@ -603,7 +605,8 @@ export interface DayReport {
   injuries: InjuryEvent[];
   competitionEnd: CompetitionResult | null;
   scout: PrepInfo | null; // 오늘 상대 분석을 했으면 그 결과
-  practiceScout?: { opponent: string; days: number }; // 다음 공식전 상대와 연습 경기를 해서 얻은 분석
+  practiceScout?: { opponent: string; days: number };
+  captain?: string; // 오늘 부원들이 새로 뽑은 주장의 이름 // 다음 공식전 상대와 연습 경기를 해서 얻은 분석
   draw?: DrawInfo; // 오늘 일과 뒤에 다음 대회의 대진이 발표됐으면 그 내용
   yearEnd: YearSummary | null;
   farewell?: Farewell; // 오늘로 올해 내 팀의 경기가 모두 끝나 3학년이 은퇴했다

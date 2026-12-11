@@ -180,16 +180,55 @@ export function moraleAfterTraining(team: Team, program: string, intensity: stri
   }
 }
 
-// minutes: 선수 id -> 뛴 시간(초). gap = 상대 전력 - 우리 전력
-export function moraleAfterMatch(team: Team, minutes: Record<string, number>, won: boolean, official: boolean, gap: number) {
+// ---------- 주장 ----------
+// 주장이 선발로 뛰면 진 경기의 사기 하락이 줄고(calm, 리더 성격 선발이 있으면 그쪽의 절반이 먼저다),
+// 날마다 주장의 기분이 부원들에게 번진다(spread: 주장의 사기가 보통보다 높은 만큼 오르고 낮은 만큼 내린다. 팀은 주장 쪽으로 1/4쯤 끌린다).
+// 감독이 주장을 바꾸면 물러나는 주장은 서운해하고(change) 새 주장은 기뻐한다. 한 번 바꾸면 gap일 동안 다시 바꿀 수 없다
+export const CAPTAIN = { calm: 0.75, spread: 0.01, change: 8, gap: 28 };
+export const captainOf = (state: Career) => state.teams[state.userTeamId]?.players.find((p) => p.id === state.captain) ?? null;
+// 주장이 없으면(새 게임·졸업) 부원들이 정한다: 리더 성격, 학년, 실력 순. 새로 정했으면 그 선수를 돌려준다
+export function ensureCaptain(state: Career): Player | null {
+  if (captainOf(state)) return null;
+  const team = state.teams[state.userTeamId];
+  const pick = [...(team?.players ?? [])].sort((a, b) =>
+    Number(traitOf(b) === 'leader') - Number(traitOf(a) === 'leader') || b.year - a.year || overall(b) - overall(a))[0];
+  if (!pick) return null;
+  state.captain = pick.id;
+  delete state.captainSince;
+  return pick;
+}
+// 주장을 바꿀 수 없는 이유 (바꿀 수 있으면 null)
+export function captainBlock(state: Career, p: Player): string | null {
+  if (state.captain === p.id) return '이미 주장입니다.';
+  const since = state.captainSince;
+  if (since && since.year === state.year && state.dayIndex - since.day < CAPTAIN.gap) return `${CAPTAIN.gap - (state.dayIndex - since.day)}일 뒤에 다시 바꿀 수 있습니다.`;
+  return null;
+}
+// 사건에서 정할 때는 사건이 사기를 따로 움직이므로 여기서는 주장만 바꾼다
+export function setCaptain(state: Career, p: Player) {
+  state.captain = p.id;
+  state.captainSince = { year: state.year, day: state.dayIndex };
+}
+export function appointCaptain(state: Career, p: Player) {
+  if (captainBlock(state, p)) return false;
+  const old = captainOf(state);
+  if (old) addMorale(old, -CAPTAIN.change);
+  addMorale(p, CAPTAIN.change);
+  setCaptain(state, p);
+  return true;
+}
+
+// minutes: 선수 id -> 뛴 시간(초). gap = 상대 전력 - 우리 전력. captainId: 주장 (선발이면 진 경기의 사기 하락이 준다)
+export function moraleAfterMatch(team: Team, minutes: Record<string, number>, won: boolean, official: boolean, gap: number, captainId?: string) {
   const mult = official ? MORALE.officialMult : 1;
   const leader = team.players.slice(0, 5).some((p) => traitOf(p) === 'leader');
+  const captainStarts = !!captainId && team.players.slice(0, 5).some((p) => p.id === captainId);
   // 기대와 견준 결과만 사기를 움직인다: 이길 만한 상대를 이긴 것, 질 만한 상대에게 진 것은 거의 영향이 없고,
   // 강한 상대를 잡으면 두 배로 오르고 약한 상대에게 지면 두 배로 떨어진다.
   // (승패를 그대로 반영하면 강팀은 늘 사기가 최고라 가만히 있어도 더 강해지고, 약팀은 지면서 더 약해진다)
   const surprise = clamp(gap / MORALE.expectGap, -1, 1); // +1: 훨씬 강한 상대, -1: 훨씬 약한 상대
   let result = (won ? MORALE.win * (1 + surprise) : MORALE.loss * (1 - surprise)) * mult;
-  if (!won && leader) result /= 2;
+  if (!won) result *= leader ? 0.5 : captainStarts ? CAPTAIN.calm : 1;
   for (const p of team.players) {
     if (p.injuredDays) continue;
     const sec = minutes[p.id] ?? 0;
@@ -199,8 +238,13 @@ export function moraleAfterMatch(team: Team, minutes: Record<string, number>, wo
   }
 }
 
-export function moraleOvernight(team: Team) {
+export function moraleOvernight(team: Team, captainId?: string) {
   for (const p of team.players) p.morale = moraleOf(p) + (MORALE.base - moraleOf(p)) * MORALE.drift;
+  // 주장의 기분이 부원들에게 번진다 (다쳐서 쉬는 주장은 빼고)
+  const cap = team.players.find((p) => p.id === captainId && !p.injuredDays);
+  if (!cap) return;
+  const push = (moraleOf(cap) - MORALE.base) * CAPTAIN.spread;
+  for (const p of team.players) if (p !== cap) addMorale(p, push);
 }
 
 // ---------- 사건 ----------
@@ -471,9 +515,9 @@ const EVENTS: Record<EventKey, EventDef> = {
     weight: (s) => (s.state.dayIndex < 14 ? 6 : 0),
     oncePerYear: true,
     options: [
-      { label: (a) => `3학년 ${a.name}에게 맡긴다`, hint: '선배의 사기가 크게 오릅니다. 리더 성격이면 팀 전체도 오릅니다.', apply: (c) => { addMorale(c.a, 10); if (traitOf(c.a) === 'leader') everyone(c, (p) => addMorale(p, 3)); c.out.push(`${josa(c.a.name, '이', '가')} 주장 완장을 찼습니다.`); } },
-      { label: (_a, b) => `에이스 ${b!.name}에게 맡긴다`, hint: '에이스의 사기가 오르지만 선배는 서운해합니다. 기분파 에이스는 부담을 느낍니다.', apply: (c) => { addMorale(c.b!, traitOf(c.b!) === 'moody' ? -2 : 8); addMorale(c.a, -6); c.out.push(`${josa(c.b!.name, '이', '가')} 주장을 맡았습니다. ${josa(c.a.name, '은', '는')} 애써 웃었습니다.`); } },
-      { label: '부원들의 투표에 맡긴다', hint: '전원의 사기가 조금 오릅니다.', apply: (c) => { everyone(c, (p) => addMorale(p, 3)); const w = c.rng.chance(0.5) ? c.a : c.b!; addMorale(w, 4); c.out.push(`투표 끝에 ${josa(w.name, '이', '가')} 주장으로 뽑혔습니다.`); } },
+      { label: (a) => `3학년 ${a.name}에게 맡긴다`, hint: '선배의 사기가 크게 오릅니다. 리더 성격이면 팀 전체도 오릅니다.', apply: (c) => { addMorale(c.a, 10); if (traitOf(c.a) === 'leader') everyone(c, (p) => addMorale(p, 3)); setCaptain(c.state, c.a); c.out.push(`${josa(c.a.name, '이', '가')} 주장 완장을 찼습니다.`); } },
+      { label: (_a, b) => `에이스 ${b!.name}에게 맡긴다`, hint: '에이스의 사기가 오르지만 선배는 서운해합니다. 기분파 에이스는 부담을 느낍니다.', apply: (c) => { addMorale(c.b!, traitOf(c.b!) === 'moody' ? -2 : 8); addMorale(c.a, -6); setCaptain(c.state, c.b!); c.out.push(`${josa(c.b!.name, '이', '가')} 주장을 맡았습니다. ${josa(c.a.name, '은', '는')} 애써 웃었습니다.`); } },
+      { label: '부원들의 투표에 맡긴다', hint: '전원의 사기가 조금 오릅니다.', apply: (c) => { everyone(c, (p) => addMorale(p, 3)); const w = c.rng.chance(0.5) ? c.a : c.b!; addMorale(w, 4); setCaptain(c.state, w); c.out.push(`투표 끝에 ${josa(w.name, '이', '가')} 주장으로 뽑혔습니다.`); } },
     ],
   },
   seniorLast: {

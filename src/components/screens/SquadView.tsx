@@ -4,7 +4,7 @@ import { PROGRAMS, SCHOOL, teamOverall } from '@/game/team/school';
 import { AWARD_LABEL, RECRUITING, awardText, campaignYears, playerAwards, prospectsOf, recruitChance } from '@/game/career/season';
 import { originalsEntering, upcomingOriginals } from '@/game/team/dataset';
 import { overall } from '@/game/match/engine';
-import { FAST_GROWTH, MEET, MEETINGS, TRAITS, growthBoost, meetBlock, meetingsLeft, moraleLabel, moraleOf, traitOf } from '@/game/team/people';
+import { CAPTAIN, FAST_GROWTH, MEET, MEETINGS, TRAITS, captainBlock, captainOf, growthBoost, meetBlock, meetingsLeft, moraleLabel, moraleOf, traitOf } from '@/game/team/people';
 import type { Career, MeetKey, Player, RatingKey, TrendPoint } from '@/game/types';
 import type { Act } from '@/state/useGame';
 import Portrait, { PortraitEditor, licensedPortrait } from '@/components/shared/Portrait';
@@ -236,6 +236,7 @@ function PlayerProfile({ c, player: p, index, act, portraits }: {
             <PosBadge pos={p.pos} /><span>{POS_NAME[p.pos]}</span><span className="muted">·</span><span>{p.year}학년</span>
             {status(p, index)}
             {p.fixed && <span className="pill">원작 선수</span>}
+            {c.captain === p.id && <span className="pill club">주장</span>}
           </div>
           <div className="row" title={TRAITS[traitOf(p)].info}>
             <span className="pill club">{TRAITS[traitOf(p)].label}</span><span className="muted">{TRAITS[traitOf(p)].info}</span>
@@ -331,6 +332,7 @@ function PlayerProfile({ c, player: p, index, act, portraits }: {
         </div>
         <div className="stack">
           <MeetPanel c={c} p={p} act={act} />
+          <CaptainPanel c={c} p={p} act={act} />
           <Panel title="개인 훈련">
             <Select options={FOCUS_PROGRAMS} value={p.focus} onChange={(v) => act('playerFocus', p.id, v)}>
               <option value="">지정 안 함</option>
@@ -357,6 +359,28 @@ function PlayerProfile({ c, player: p, index, act, portraits }: {
         </div>
       </div>
     </div>
+  );
+}
+
+// 주장: 이 선수가 주장이면 하는 일을, 아니면 주장으로 세우는 버튼을 보여 준다 (people.ts CAPTAIN)
+function CaptainPanel({ c, p, act }: { c: Career; p: Player; act: Act }) {
+  const cap = captainOf(c);
+  const mine = cap?.id === p.id;
+  const block = mine ? null : captainBlock(c, p);
+  return (
+    <Panel title="주장" action={mine ? <span className="pill club">이 선수가 주장</span> : undefined}>
+      {!mine && (
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn small" disabled={Boolean(block)} onClick={() => act('captain', p.id)}
+            title={cap ? `${cap.name}의 사기가 ${CAPTAIN.change} 떨어지고 ${p.name}의 사기가 ${CAPTAIN.change} 오릅니다` : undefined}>주장으로 세우기</button>
+          <span className="muted">지금 주장: {cap ? cap.name : '없음'}</span>
+        </div>
+      )}
+      <p className="hint" style={{ margin: mine ? 0 : '8px 0 0' }}>
+        {block ? `${block} ` : ''}주장이 선발로 뛰면 진 경기 뒤 팀 사기가 덜 떨어지고, 주장의 기분은 날마다 부원들에게 번집니다 (사기가 높은 주장은 팀을 끌어올리고, 낮은 주장은 끌어내립니다).
+        주장을 바꾸면 물러나는 주장의 사기가 {CAPTAIN.change} 떨어지고, 한 번 바꾸면 {CAPTAIN.gap}일 동안 다시 바꿀 수 없습니다.
+      </p>
+    </Panel>
   );
 }
 
@@ -526,6 +550,7 @@ export default function SquadView({ S, act }: ViewProps) {
         <span className="gt-name">
           {/* 줄을 눌러도 열리지만, Tab으로 닿는 곳은 이 이름 버튼이다 (눌림은 줄이 받는다) */}
           <button type="button" className="name-link" data-player={p.id} aria-label={`${p.name} 상세 보기`}><b>{p.name}{p.fixed && <i className="faint" title="원작에 나오는 선수"> ★</i>}</b></button>
+          {S.career.captain === p.id && <span className="pill club" title="주장">주장</span>}
           {p.injuredDays ? <small className="bad">부상 {p.injuredDays}일</small> : null}
         </span>
       </span>
