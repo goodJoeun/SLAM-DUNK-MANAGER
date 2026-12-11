@@ -568,7 +568,19 @@ function playMatch(state: Career, ctx: DayContext, home: string, away: string, o
     state.tacticLog = [...(state.tacticLog ?? []), tacticKey(state.teams[state.userTeamId].tactics)].slice(-READ.window);
   }
   const match: Match = { home, away, homeScore: g.score.home, awayScore: g.score.away, winner: g.winner === 'home' ? home : away, overtime: g.periods > 4 };
-  if (mine) recordMeeting(state, away, { year: state.year, us: match.homeScore, them: match.awayScore, label }, official);
+  if (mine) {
+    const won = match.homeScore > match.awayScore;
+    const grudge = official ? grudgeOf(state, away) : null;
+    recordMeeting(state, away, { year: state.year, us: match.homeScore, them: match.awayScore, label }, official);
+    if (official) state.lastOfficialGame = { id: away, won };
+    if (grudge) {
+      ctx.report.grudge = { opponent: state.teams[away].name, reason: grudge, won, us: match.homeScore, them: match.awayScore };
+      if (won) {
+        for (const p of state.teams[home].players) addMorale(p, GRUDGE.morale);
+        delete state.rivals![away].ousted;
+      }
+    }
+  }
 
   // 경기 경험·컨디션·부상 반영 (우리 현 학교만 추적한다)
   const strength = [teamOverall(state.teams[home]), teamOverall(state.teams[away])];
@@ -760,6 +772,10 @@ function finishCompetition(state: Career) {
   for (const id of state.regionIds) {
     state.yearPoints[id] = (state.yearPoints[id] ?? 0) + SEASON.prestigeByTier[c.tier[id] ?? 0];
   }
+  // 우리의 마지막 공식전을 진 상대: 다음에 만나면 설욕전이다
+  const last = state.lastOfficialGame;
+  if (last && !last.won && state.rivals?.[last.id]) state.rivals[last.id].ousted = { year: state.year, comp: c.name };
+  delete state.lastOfficialGame;
   const awards = pickAwards(state);
   state.awards = [...(state.awards ?? []), ...awards];
   // 상을 받은 우리 선수는 사기가 오른다
@@ -1042,6 +1058,17 @@ function careerLine(state: Career, p: Player): FarewellLine {
 }
 
 // 우리 학교와 상대의 맞대결 전적에 한 경기를 더한다
+// 설욕전: 지난 대회에서 우리를 떨어뜨렸거나 공식전에서 우리가 밀리는 학교와의 공식전.
+// 이기면 팀 사기가 더 오르고(morale), 우리를 떨어뜨린 기록은 지운다. 떨어뜨린 기억은 이듬해까지만 간다(memory)
+export const GRUDGE = { losses: 3, morale: 4, memory: 1 };
+export function grudgeOf(state: Career, oppId: string): string | null {
+  const r = state.rivals?.[oppId];
+  if (!r) return null;
+  if (r.ousted && state.year - r.ousted.year <= GRUDGE.memory) return `${r.ousted.year}년차 ${r.ousted.comp}에서 우리를 떨어뜨린 학교`;
+  if (r.l >= GRUDGE.losses && r.l >= r.w + 2) return `공식전 ${r.w}승 ${r.l}패로 밀리는 상대`;
+  return null;
+}
+
 function recordMeeting(state: Career, oppId: string, m: Meeting, official: boolean) {
   const r = ((state.rivals ??= {})[oppId] ??= { name: state.teams[oppId].name, w: 0, l: 0, pw: 0, pl: 0 });
   const won = m.us > m.them;

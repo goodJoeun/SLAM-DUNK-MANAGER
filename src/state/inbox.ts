@@ -5,7 +5,7 @@ import { scoutReport } from '@/game/coach/scouting';
 import { reviewMatch } from '@/game/match/review';
 import type { ScoutSection } from '@/game/coach/scouting';
 import { PROGRAMS, INTENSITY, teamOverall } from '@/game/team/school';
-import { PREPARATION, RECRUITING, campaignYears, prospectsOf, recruitChance, seasonGoal, today } from '@/game/career/season';
+import { GRUDGE, PREPARATION, RECRUITING, campaignYears, prospectsOf, recruitChance, seasonGoal, today } from '@/game/career/season';
 import { originalsEntering } from '@/game/team/dataset';
 import type { BoxTeam, Career, CompetitionResult, DayReport, Farewell, GrowthEvent, InjuryEvent, YearReview } from '@/game/types';
 
@@ -228,6 +228,15 @@ export function buildMessages(
       title: `부상 보고: ${r.injuries.map((i) => i.name).join(', ')}`,
       summary: r.injuries.map((i) => `${i.name} ${i.days}일 결장`).join(' · '),
       injuries: r.injuries,
+    });
+  }
+
+  // 설욕전에서 이겼다
+  if (r.grudge?.won) {
+    const g = r.grudge;
+    out.push({
+      ...when, kind: 'event', from: '코치진', title: `설욕했습니다 · ${g.opponent}`, summary: `${g.us} : ${g.them} 승리. ${g.reason}를 꺾었습니다.`,
+      body: [`${g.reason}인 ${g.opponent}를 ${g.us} : ${g.them}으로 꺾었습니다.`, `선수들의 사기가 한층 올랐습니다 (모두 +${GRUDGE.morale}).`],
     });
   }
 

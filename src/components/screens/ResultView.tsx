@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { keyMoments, playerRating, reviewMatch } from '@/game/match/review';
 import { teamOverall } from '@/game/team/school';
+import { GRUDGE, grudgeOf, today } from '@/game/career/season';
 import type { BoxPlayer, BoxTeam, LogEvent, ShotType } from '@/game/types';
 import type { ActiveMatch } from '@/state/useGame';
 import { KEY_EVENT } from '@/state/live';
@@ -147,6 +148,8 @@ export default function ResultView({ S, act, match: m, faces }: ViewProps & { ma
       : `${sec ? `${Math.floor(sec / 60)}분밖에` : '한 번도'} 뛰지 못했습니다. 약속을 어겼습니다`;
     return [{ id: p.id, name: p.name, text, kept }];
   });
+  // 설욕전: 결과를 반영하기 전의 전적으로 판단한다 (반영하면 우리를 떨어뜨린 기록이 지워진다)
+  const grudge = today(S.career)?.userMatch?.official ? grudgeOf(S.career, view.teams[1 - m.side].id ?? '') : null;
   const teamSide = (i: number) => (
     <div className={`rs-team ${i === 1 ? 'away' : ''} ${view.teams[i].score < view.teams[1 - i].score ? 'lost' : ''}`} style={clubVars(view.teams[i].name)}>
       <div className="rs-who"><b>{view.teams[i].name}</b><span className="rs-score">{view.teams[i].score}</span></div>
@@ -173,6 +176,11 @@ export default function ResultView({ S, act, match: m, faces }: ViewProps & { ma
         {teamSide(1)}
       </header>
 
+      {grudge && (
+        <div className={`notice ${won ? '' : 'bad'}`} style={{ margin: '10px 0 0' }}>
+          <b>설욕전 · {view.teams[1 - m.side].name}</b> · {won ? `설욕했습니다. 선수들의 사기가 한층 오릅니다 (+${GRUDGE.morale}).` : `이번에도 설욕하지 못했습니다. 다음 기회를 노립니다.`} <span className="muted">({grudge})</span>
+        </div>
+      )}
       {promises.map((x) => <div key={x.id} className={`notice ${x.kept ? '' : 'bad'}`} style={{ margin: '10px 0 0' }}><b>감독의 약속 · {x.name}</b> · {x.text}</div>)}
 
       {/* 넓은 화면은 박스스코어부터 보이므로, 왜 이기고 졌는지 한 줄을 점수 바로 아래에 먼저 적는다 (휴대폰은 총평 탭이 먼저다) */}

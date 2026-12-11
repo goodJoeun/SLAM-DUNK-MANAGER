@@ -416,6 +416,7 @@ export interface Career {
   calendar: CalendarDay[];
   dayIndex: number;
   prep?: Record<string, number>; // 다음 공식전 상대별 분석 일수 (대회가 바뀌면 비운다)
+  lastOfficialGame?: { id: string; won: boolean }; // 이번 대회에서 우리의 마지막 공식전 (대회가 끝나면 우리를 떨어뜨린 학교를 적는다)
   tacticLog?: string[]; // 최근 공식전에서 내 팀이 쓴 전술(공격 중심/수비). 같은 전술을 되풀이하면 상대가 읽는다 (season.ts READ)
   goal?: { tier: number; times?: number }; // 교장이 정한 올해 목표: 세 대회 중 times번(없으면 1) 이상 tier 등급의 성적
   yearTiers?: number[]; // 올해 끝난 대회들에서 우리 학교의 성적 등급 (끝난 순서)
@@ -482,6 +483,7 @@ export interface Rivalry {
   name: string;
   w: number; l: number; // 공식전
   pw: number; pl: number; // 연습 경기
+  ousted?: { year: number; comp: string }; // 대회에서 우리의 마지막 경기를 이겨 우리를 떨어뜨렸다 (공식전에서 이기면 지운다)
   lastOfficial?: Meeting;
   lastPractice?: Meeting;
 }
@@ -604,6 +606,7 @@ export interface DayReport {
   yearEnd: YearSummary | null;
   farewell?: Farewell; // 오늘로 올해 내 팀의 경기가 모두 끝나 3학년이 은퇴했다
   promises?: { from: string; title: string; lines: string[]; kept: boolean }[]; // 오늘 정산된 감독의 약속
+  grudge?: { opponent: string; reason: string; won: boolean; us: number; them: number }; // 오늘 치른 설욕전
 }
 
 // ---------- 데이터 파일 ----------

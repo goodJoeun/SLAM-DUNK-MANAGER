@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { aceIndex, denyOutlook, tacticLoad } from '@/game/match/engine';
-import { today } from '@/game/career/season';
+import { grudgeOf, today } from '@/game/career/season';
 import type { BoxPlayer, BoxTeam, PlayerRole, PlayerView, RatingKey, Tactics, TeamView } from '@/game/types';
 import type { ActiveMatch } from '@/state/useGame';
 import { TALKS } from '@/game/match/talk';
@@ -27,7 +27,7 @@ const TIRED_OPTIONS = TIRED_LEVELS.map((n) => [String(n), `${n} 아래`] as [str
 const NOTE_ICON ={ info: 'bulb', warn: 'alert', bad: 'alert', good: 'ball' } as const;
 
 // promises: 이 경기에서 지켜야 할 출전 약속 [이름, 지금까지 뛴 초]
-function Side({ team: t, mine, away = false, prep = 0, promises = [] }: { team: TeamView; mine: boolean; away?: boolean; prep?: number; promises?: [string, number][] }) {
+function Side({ team: t, mine, away = false, prep = 0, promises = [], grudge = null }: { team: TeamView; mine: boolean; away?: boolean; prep?: number; promises?: [string, number][]; grudge?: string | null }) {
   return (
     <div className={`sb-team ${away ? 'away' : ''}`}>
       <Crest name={t.name} size={40} />
@@ -35,6 +35,7 @@ function Side({ team: t, mine, away = false, prep = 0, promises = [] }: { team: 
         <span className="nm">
           <span className="nm-t">{t.name}</span>{mine && <span className="pill club" style={{ marginLeft: 6 }}>우리 팀</span>}
           {prep > 0 && <span className="pill good" style={{ marginLeft: 6 }} title="경기 전 상대 분석으로 이 경기에서만 능력치가 오릅니다">준비 +{prep.toFixed(1)}</span>}
+          {grudge && <span className="pill bad" style={{ marginLeft: 6 }} title={`${grudge}. 이기면 팀 사기가 한층 오릅니다`}>설욕전</span>}
           {promises.map(([name, sec]) => (
             <span key={name} className={`pill ${sec >= PROMISE.minutes ? 'good' : ''}`} style={{ marginLeft: 6 }} title={`${name}에게 이 경기에서 ${PROMISE.minutes / 60}분 이상 뛰게 해 주겠다고 약속했습니다. 어기면 크게 실망합니다`}>
               약속 · {name} {Math.floor(sec / 60)}/{PROMISE.minutes / 60}분
@@ -357,6 +358,8 @@ export default function MatchView({ S, act, match: m }: ViewProps & { match: Act
     .sort((x, y) => Number(y[0] === keyPick) - Number(x[0] === keyPick));
   // 집중 마크 대상: 코트 위 상대 중 공격이 가장 몰리는 에이스를 ★로 표시하고 맨 위에 둔다
   const oppRoster = S.career.teams[opp.id ?? '']?.players ?? [];
+  // 설욕전: 공식전이고 상대가 우리를 떨어뜨렸거나 우리가 밀리는 학교 (상대 쪽에 표시)
+  const grudge = today(S.career)?.userMatch?.official ? grudgeOf(S.career, opp.id ?? '') : null;
   // 이 경기에서 지켜야 할 출전 약속
   const promised = (S.career.promises ?? []).flatMap((pr) => (pr.kind === 'minutes' && labels[pr.playerId]
     ? [[labels[pr.playerId], box[m.side].players.find((p) => p.id === pr.playerId)?.sec ?? 0] as [string, number]] : []));
@@ -632,13 +635,13 @@ export default function MatchView({ S, act, match: m }: ViewProps & { match: Act
         <PlayerCard player={infoPlayer} live={infoLive} stat={infoStat} faces={faces} team={infoTeam.name} mine={infoTeam === mine} onStep={stepInfo} onClose={() => setInfoId(null)} />
       )}
       <div className="scorebar">
-        <Side team={v.teams[0]} mine={m.side === 0} prep={m.side === 0 ? prepBonus : 0} promises={m.side === 0 ? promised : []} />
+        <Side team={v.teams[0]} mine={m.side === 0} prep={m.side === 0 ? prepBonus : 0} promises={m.side === 0 ? promised : []} grudge={m.side === 1 ? grudge : null} />
         <div className="sb-mid">
           <span className="q">{status}</span>
           <span className="clock">{clock}</span>
           <span className="faint" style={{ fontSize: 11.5 }}>{m.label}</span>
         </div>
-        <Side team={v.teams[1]} mine={m.side === 1} away prep={m.side === 1 ? prepBonus : 0} promises={m.side === 1 ? promised : []} />
+        <Side team={v.teams[1]} mine={m.side === 1} away prep={m.side === 1 ? prepBonus : 0} promises={m.side === 1 ? promised : []} grudge={m.side === 0 ? grudge : null} />
       </div>
 
       <div className="match-dock">

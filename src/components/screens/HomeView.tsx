@@ -1,4 +1,4 @@
-import { GOAL_LABEL, rivalPrep, tacticsRead, PREPARATION, SEASON, campaignYears, finishFlags, knownOpponents, prepProgress, seasonGoal, today, userHasBye, userMatchDays, RECRUITING, TRUST } from '@/game/career/season';
+import { GOAL_LABEL, rivalPrep, tacticsRead, PREPARATION, SEASON, campaignYears, finishFlags, knownOpponents, prepProgress, seasonGoal, today, userHasBye, userMatchDays, RECRUITING, TRUST, grudgeOf } from '@/game/career/season';
 import { PROGRAMS, INTENSITY, teamOverall } from '@/game/team/school';
 import type { Career, Team, Today } from '@/game/types';
 import type { Act, PlayingState } from '@/state/useGame';
@@ -137,6 +137,11 @@ function NextMatchPanel({ S, act, d, team }: { S: PlayingState; act: Act; d: Tod
         </div>
         <p className="muted" style={{ textAlign: 'center' }}>{m.label}</p>
         {c.rivals?.[m.opponentId] && <p className="hint" style={{ textAlign: 'center', margin: 0 }}>우리와의 전적 · <HeadToHead r={c.rivals[m.opponentId]} /></p>}
+        {m.official && grudgeOf(c, m.opponentId) && (
+          <p style={{ textAlign: 'center', margin: '6px 0 0' }}>
+            <span className="pill bad">설욕전</span> <span className="muted">{grudgeOf(c, m.opponentId)} · 이기면 팀 사기가 한층 오릅니다</span>
+          </p>
+        )}
         {m.official && d.prep && d.prep.daysUntil === 0 && (
           <p style={{ textAlign: 'center' }}>{d.prep.days
             ? <span className="pill good">상대 분석 {d.prep.days}일 · 능력치 +{d.prep.bonus.toFixed(1)}</span>
