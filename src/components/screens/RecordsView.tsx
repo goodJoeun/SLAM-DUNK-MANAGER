@@ -23,6 +23,8 @@ export function AwardList({ awards, mine }: { awards: Award[]; mine: string }) {
 export const meetingText = (m: Meeting) => `${m.year}년차 ${m.label} ${m.us} : ${m.them} ${m.us > m.them ? '승' : '패'}`;
 
 // 한 학교와의 맞대결 전적 한 줄 (경기 날 카드·학교 화면)
+export const rivalGames = (r: Rivalry) => r.w + r.l + r.pw + r.pl;
+
 export function HeadToHead({ r }: { r: Rivalry }) {
   const parts = [
     r.w + r.l > 0 && `공식전 ${r.w}승 ${r.l}패`,
@@ -34,7 +36,7 @@ export function HeadToHead({ r }: { r: Rivalry }) {
 
 // 맞대결 전적표: 많이 붙은 학교부터 (공식전 먼저)
 function RivalsTable({ rivals, onPick }: { rivals: Record<string, Rivalry>; onPick: (id: string) => void }) {
-  const rows = Object.entries(rivals).sort(([, a], [, b]) => (b.w + b.l) - (a.w + a.l) || (b.pw + b.pl) - (a.pw + a.pl));
+  const rows = Object.entries(rivals).filter(([, r]) => rivalGames(r) > 0).sort(([, a], [, b]) => (b.w + b.l) - (a.w + a.l) || (b.pw + b.pl) - (a.pw + a.pl));
   return (
     <div className="table-wrap"><table className="data">
       <thead><tr><th className="l">학교</th><th>공식전</th><th>연습 경기</th><th className="l">지난 공식전</th></tr></thead>

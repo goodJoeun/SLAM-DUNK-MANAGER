@@ -4,7 +4,7 @@ import type { Career, Team, Today } from '@/game/types';
 import type { Act, PlayingState } from '@/state/useGame';
 import { overall } from '@/game/match/engine';
 import { OutlookNotice, StandingsTable } from './CompView';
-import { AlumniTable, HeadToHead } from './RecordsView';
+import { AlumniTable, HeadToHead, rivalGames } from './RecordsView';
 import { EventPeople } from '@/components/layout/EventModal';
 import {
   Attr, CalendarStrip, CondBar, Crest, DEFENSE, FOCUS, FormPills, Icon, PageTitle, Panel, PosBadge, ResultList, SchoolName, clubColor, mean, teamName, usePhone, userTeam,
@@ -136,7 +136,7 @@ function NextMatchPanel({ S, act, d, team }: { S: PlayingState; act: Act; d: Tod
           <span>{m.opponentOverall}</span>
         </div>
         <p className="muted" style={{ textAlign: 'center' }}>{m.label}</p>
-        {c.rivals?.[m.opponentId] && <p className="hint" style={{ textAlign: 'center', margin: 0 }}>우리와의 전적 · <HeadToHead r={c.rivals[m.opponentId]} /></p>}
+        {c.rivals?.[m.opponentId] && rivalGames(c.rivals[m.opponentId]) > 0 && <p className="hint" style={{ textAlign: 'center', margin: 0 }}>우리와의 전적 · <HeadToHead r={c.rivals[m.opponentId]} /></p>}
         {m.official && grudgeOf(c, m.opponentId) && (
           <p style={{ textAlign: 'center', margin: '6px 0 0' }}>
             <span className="pill bad">설욕전</span> <span className="muted">{grudgeOf(c, m.opponentId)} · 이기면 팀 사기가 한층 오릅니다</span>

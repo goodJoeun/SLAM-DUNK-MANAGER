@@ -178,7 +178,7 @@ export default function ResultView({ S, act, match: m, faces }: ViewProps & { ma
 
       {grudge && (
         <div className={`notice ${won ? '' : 'bad'}`} style={{ margin: '10px 0 0' }}>
-          <b>설욕전 · {view.teams[1 - m.side].name}</b> · {won ? `설욕했습니다. 선수들의 사기가 한층 오릅니다 (+${GRUDGE.morale}).` : `이번에도 설욕하지 못했습니다. 다음 기회를 노립니다.`} <span className="muted">({grudge})</span>
+          <b>설욕전 · {view.teams[1 - m.side].name}</b> <span className="muted">({grudge})</span> · {won ? `설욕했습니다. 선수들의 사기가 한층 오릅니다 (+${GRUDGE.morale})` : '이번에도 설욕하지 못했습니다. 다음 기회를 노립니다'}
         </div>
       )}
       {promises.map((x) => <div key={x.id} className={`notice ${x.kept ? '' : 'bad'}`} style={{ margin: '10px 0 0' }}><b>감독의 약속 · {x.name}</b> · {x.text}</div>)}
