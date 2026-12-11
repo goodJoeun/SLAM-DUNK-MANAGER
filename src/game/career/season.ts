@@ -508,8 +508,10 @@ export function rivalPrep(state: Career, opponentId: string) {
 // 읽히는 전술: 내 팀이 공식전마다 같은 공격 중심·수비를 쓰면 상대가 영상으로 대비해 온다.
 // 최근 window번의 공식전 가운데 지금 전술과 같은 경기가 free번을 넘으면, 넘는 한 번마다 상대의 능력치(키 제외)가 그 경기에서 perRepeat씩 오른다.
 // 손을 놓고 한 전술만 쓰는 감독에게는 상대 분석 이틀 반쯤의 불이익이고, 상대에 맞춰 전술을 고르는 감독은 거의 걸리지 않는다.
+// 예전 값(perRepeat 0.5, max 2)에서는 손을 놓은 상위권 감독도 목표를 이뤘다: 방치한 능남고가 목표 달성 80%·신임 71, 무림고·북산고 67%.
+// 지금 값에서는 능남고 53%·신임 45, 무림고 33%, 북산고 40%이고, 보통·숙련 운영의 성적은 그대로다 (scripts/balance/difficulty.ts, 시드 3)
 // 템포만 바꾸는 것으로는 풀리지 않는다 (공격 중심이나 수비를 바꿔야 다른 전술로 본다). AI 학교는 한 해 내내 같은 전술을 쓰고, 그건 내가 상대 분석으로 파고든다.
-export const READ = { window: 6, free: 2, perRepeat: 0.5, max: 2 };
+export const READ = { window: 6, free: 2, perRepeat: 1, max: 4 };
 export function tacticsRead(state: Career, tactics: TacticPick = state.teams[state.userTeamId].tactics) {
   const repeats = (state.tacticLog ?? []).filter((k) => k === tacticKey(tactics)).length;
   return { repeats, window: READ.window, bonus: clamp((repeats - READ.free) * READ.perRepeat, 0, READ.max) };
