@@ -1,7 +1,23 @@
 import { POS, PageTitle, Panel, SchoolName, pct } from '@/components/shared/ui';
 import type { ViewProps } from '@/components/shared/ui';
 import { TRAITS } from '@/game/team/people';
-import type { Alumnus, Meeting, Rivalry } from '@/game/types';
+import type { Alumnus, Award, Meeting, Rivalry } from '@/game/types';
+import { AWARD_LABEL } from '@/game/career/season';
+
+// 한 대회의 시상 목록. 우리 학교 선수는 눈에 띄게 한다 (소식·기록 화면)
+export function AwardList({ awards, mine }: { awards: Award[]; mine: string }) {
+  return (
+    <ul className="lines awards">
+      {awards.map((a, i) => (
+        <li key={i} className={a.teamId === mine ? 'ours' : ''}>
+          <span className={`pill ${a.kind === 'mvp' ? 'club' : ''}`}>{AWARD_LABEL[a.kind]}</span>
+          <b>{a.name}</b><span className="muted">{a.team}</span>
+          <span className="faint">{a.value}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 // 맞대결 한 경기: "1년차 인터하이 현 예선 C조 3차전 77 : 104 패"
 export const meetingText = (m: Meeting) => `${m.year}년차 ${m.label} ${m.us} : ${m.them} ${m.us > m.them ? '승' : '패'}`;
@@ -54,6 +70,7 @@ export function AlumniTable({ list }: { list: Alumnus[] }) {
                 <b>{a.name}</b> <span className="faint">{POS[a.pos]}</span>
                 {a.trait && <span className="faint" title={TRAITS[a.trait].info}> · {TRAITS[a.trait].label}</span>}
                 {a.star ? <span className="pill club" style={{ marginLeft: 6 }}>특급 신입생</span> : a.scouted ? <span className="pill" style={{ marginLeft: 6 }}>영입</span> : null}
+                {a.awards?.length ? <div className="faint" title={a.awards.join('\n')}>수상 {a.awards.length} · {a.awards.slice(-2).join(', ')}{a.awards.length > 2 ? ' 외' : ''}</div> : null}
               </td>
               <td className="l">{a.since === a.graduated ? `${a.graduated}년차` : `${a.since}~${a.graduated}년차`}{a.from && !a.from.joined && <span className="faint"> · 부임 전 입학</span>}</td>
               <td>{a.from ? <>{a.from.ovr} → <b>{a.ovr}</b> {grew !== 0 && <span className={grew > 0 ? 'good' : 'bad'}>({grew > 0 ? '+' : ''}{grew})</span>}</> : <b>{a.ovr}</b>}</td>
@@ -67,6 +84,17 @@ export function AlumniTable({ list }: { list: Alumnus[] }) {
     </table></div>
   );
 }
+
+const mvpOf = (awards?: Award[]) => {
+  const a = awards?.find((x) => x.kind === 'mvp');
+  return a ? <>{a.name} <span className="faint">{a.team}</span></> : <span className="faint">-</span>;
+};
+// 우리 선수별로 묶는다: '채치수 베스트 5·리바운드왕'
+const oursOf = (awards: Award[] | undefined, mine: string) => {
+  const by = new Map<string, string[]>();
+  for (const a of awards ?? []) if (a.teamId === mine) by.set(a.name, [...(by.get(a.name) ?? []), AWARD_LABEL[a.kind]]);
+  return by.size ? [...by].map(([n, k]) => `${n} ${k.join('·')}`).join(', ') : <span className="faint">{awards ? '없음' : '-'}</span>;
+};
 
 export default function RecordsView({ S, act }: ViewProps) {
   const c = S.career;
@@ -102,10 +130,12 @@ export default function RecordsView({ S, act }: ViewProps) {
       <Panel title="역대 대회 성적" flush>
         {c.results.length ? (
           <div className="table-wrap"><table className="data">
-            <thead><tr><th className="l">연도</th><th className="l">대회</th><th className="l">우리 학교</th><th className="l">현 예선 1위</th><th className="l">전국 우승</th></tr></thead>
+            <thead><tr><th className="l">연도</th><th className="l">대회</th><th className="l">우리 학교</th><th className="l">현 예선 1위</th><th className="l">전국 우승</th><th className="l" title="현 예선 우승 학교에서 뽑는다">MVP</th><th className="l">우리 학교 수상</th></tr></thead>
             <tbody>
               {c.results.map((r, i) => (
-                <tr key={i}><td className="l">{r.year}년차</td><td className="l">{r.name}</td><td className="l"><b>{r.userFinish}</b></td><td className="l">{r.prefChampion}</td><td className="l">{r.champion}</td></tr>
+                <tr key={i}><td className="l">{r.year}년차</td><td className="l">{r.name}</td><td className="l"><b>{r.userFinish}</b></td><td className="l">{r.prefChampion}</td><td className="l">{r.champion}</td>
+                  <td className="l">{mvpOf(r.awards)}</td>
+                  <td className="l">{oursOf(r.awards, c.userTeamId)}</td></tr>
               ))}
             </tbody>
           </table></div>

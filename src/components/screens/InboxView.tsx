@@ -6,6 +6,7 @@ import type { Act } from '@/state/useGame';
 import { Attr, BoxTable, GrowthList, Icon, PageTitle, PosBadge, ResultList, Seg, isUser, potentialStars, Stars, usePhone } from '@/components/shared/ui';
 import type { IconName, ViewProps } from '@/components/shared/ui';
 import { FarewellList } from '@/components/layout/FarewellModal';
+import { AwardList } from './RecordsView';
 
 const KIND_ICON: Record<MessageKind, IconName> = {
   welcome: 'inbox', match: 'ball', training: 'training', round: 'trophy', competition: 'trophy', injury: 'cross', season: 'squad', scout: 'tactics', event: 'squad',
@@ -54,6 +55,7 @@ function MessageBody({ m, career, act }: { m: Message; career: Career; act: Act 
             <div><small>현 예선 1위</small><b style={{ fontSize: 15 }}>{c.prefChampion}</b></div>
             <div><small>전국 우승</small><b style={{ fontSize: 15 }}>{c.champion}</b></div>
           </div>
+          {c.awards?.length ? <><h3>대회 시상 · 우리 현 선수</h3><AwardList awards={c.awards} mine={career.userTeamId} /></> : null}
           <p className="msg-go"><button className="btn small" onClick={() => act('screen', 'records')}>역대 대회 성적 보기</button></p>
         </>
       ) : null;

@@ -28,12 +28,12 @@ import type { Outlook } from './competition.ts';
 import { DATASETS, SUCCESSION, buildSchool, enrollOriginals, seasonPart } from '../team/dataset.ts';
 import { keyMoments, playerRating } from '../match/review.ts';
 import { aiStaffEffects, hireBlock, makeCandidates, staffEffects, starterStaff } from '../coach/staff.ts';
-import { dropPromises, moraleAfterMatch, moraleAfterTraining, moraleOvernight, rollEvent, settleMinutePromises, settleResultPromises, tacticKey } from '../team/people.ts';
+import { addMorale, dropPromises, moraleAfterMatch, moraleAfterTraining, moraleOvernight, rollEvent, settleMinutePromises, settleResultPromises, tacticKey } from '../team/people.ts';
 import type { TacticPick } from '../team/people.ts';
 import type { Rng } from '../rng.ts';
 import type { Game } from '../match/engine.ts';
 import type {
-  BoardRow, BoxTeam, CalendarDay, Career, Competition, CompetitionKey, CompetitionResult, DatasetKey, DayReport, DayType, Format, Group,
+  Award, AwardKind, BoardRow, BoxTeam, CalendarDay, Career, Competition, CompetitionKey, CompetitionResult, DatasetKey, DayReport, DayType, Format, Group,
   Farewell, FarewellLine, GameLine, Meeting, IntensityKey, Leader, LeaderKey, Match, NameStyle, Player, PrepInfo, DrawInfo, ProgramKey, Round, SeasonStat, Stage, Team, Today, TrainingChoice, UserMatchInfo, Prospect, YearReview, YearSummary,
 } from '../types.ts';
 
@@ -747,7 +747,15 @@ function finishCompetition(state: Career) {
   for (const id of state.regionIds) {
     state.yearPoints[id] = (state.yearPoints[id] ?? 0) + SEASON.prestigeByTier[c.tier[id] ?? 0];
   }
+  const awards = pickAwards(state);
+  state.awards = [...(state.awards ?? []), ...awards];
+  // 상을 받은 우리 선수는 사기가 오른다
+  for (const id of new Set(awards.filter((a) => a.teamId === state.userTeamId).map((a) => a.id))) {
+    const p = state.teams[state.userTeamId].players.find((x) => x.id === id);
+    if (p) addMorale(p, AWARD.morale);
+  }
   state.results.push({
+    awards,
     year: state.year, key: c.key, name: c.name,
     userFinish: c.finish[state.userTeamId],
     prefChampion: state.teams[c.prefChampion!].name,
@@ -756,6 +764,40 @@ function finishCompetition(state: Career) {
     title: c.champion === state.userTeamId,
   });
   return settled;
+}
+
+// ---------- 대회 시상 ----------
+// 우리 현 선수 가운데, 이번 대회에서 minShare(가장 많이 뛴 선수의 경기 수 대비) 이상 뛴 선수만 받는다.
+// MVP는 현 예선 우승 학교에서, 베스트 5는 활약(경기당 기록)에 팀 성적을 조금 더해 고른다. 기록왕은 경기당 기록 1위
+export const AWARD = { minShare: 0.4, minGames: 2, tierBonus: 0.06, morale: 5 };
+export const AWARD_LABEL: Record<AwardKind, string> = { mvp: 'MVP', best5: '베스트 5', pts: '득점왕', reb: '리바운드왕', ast: '어시스트왕' };
+export const awardText = (a: Pick<Award, 'year' | 'comp' | 'kind'>) => `${a.year}년차 ${a.comp} ${AWARD_LABEL[a.kind]}`;
+// 경기당 활약 점수 (득점·리바운드·어시스트·스틸·블록에서 놓친 슛을 뺀다)
+const impact = (s: SeasonStat) => (s.pts + 1.2 * s.reb + 1.5 * s.ast + 2 * s.stl + 2 * s.blk - 0.7 * (s.fga - s.fgm)) / s.gp;
+
+function pickAwards(state: Career): Award[] {
+  const c = state.comp!;
+  const local = Object.values(state.compStats?.stats ?? {}).filter((s) => state.regionIds.includes(s.teamId) && s.gp > 0);
+  if (!local.length) return [];
+  const most = Math.max(...local.map((s) => s.gp));
+  const pool = local.filter((s) => s.gp >= Math.max(AWARD.minGames, Math.ceil(most * AWARD.minShare)));
+  const score = (s: SeasonStat) => impact(s) * (1 + AWARD.tierBonus * (c.tier[s.teamId] ?? 0));
+  const award = (s: SeasonStat, kind: AwardKind, value: string): Award => ({
+    year: state.year, key: c.key, comp: c.name, kind, id: s.id, name: s.name, teamId: s.teamId, team: state.teams[s.teamId]?.name ?? s.team ?? '?', value,
+  });
+  const per = (s: SeasonStat, k: 'pts' | 'reb' | 'ast') => (s[k] / s.gp).toFixed(1);
+  const out: Award[] = [];
+  const champs = pool.filter((s) => s.teamId === c.prefChampion).sort((a, b) => impact(b) - impact(a));
+  const mvp = champs[0];
+  if (mvp) out.push(award(mvp, 'mvp', `경기당 ${per(mvp, 'pts')}점 ${per(mvp, 'reb')}리바운드 ${per(mvp, 'ast')}어시스트 · ${c.finish[mvp.teamId] ?? '현 예선 우승'}`));
+  const five = [...(mvp ? [mvp] : []), ...pool.filter((s) => s !== mvp).sort((a, b) => score(b) - score(a))].slice(0, 5);
+  for (const s of five) out.push(award(s, 'best5', `경기당 ${per(s, 'pts')}점 ${per(s, 'reb')}리바운드 ${per(s, 'ast')}어시스트`));
+  const unit = { pts: '점', reb: '리바운드', ast: '어시스트' } as const;
+  for (const k of ['pts', 'reb', 'ast'] as const) {
+    const top = [...pool].sort((a, b) => b[k] / b.gp - a[k] / a.gp)[0];
+    if (top) out.push(award(top, k, `경기당 ${per(top, k)}${unit[k]} · ${top.gp}경기`));
+  }
+  return out;
 }
 
 // 끝난 대회에서 내 팀이 전국 대회에 나갔는지(national), 전국에서 우승했는지(title).
@@ -967,12 +1009,16 @@ function recordMeeting(state: Career, oppId: string, m: Meeting, official: boole
 }
 
 // 졸업하는 우리 선수를 졸업생 명부에 남긴다 (경기 기록을 지우기 전에)
+// 한 선수가 받은 상 (오래된 것부터)
+export const playerAwards = (state: Career, id: string) => (state.awards ?? []).filter((a) => a.id === id);
+
 function recordAlumni(state: Career, leaving: Player[]) {
   if (!leaving.length) return;
   state.alumni = [...(state.alumni ?? []), ...leaving.map((p) => ({
     ...careerLine(state, p),
     since: Math.max(1, state.year - (p.year - 1)), graduated: state.year, trait: p.trait,
     scouted: p.joined?.scouted, star: p.joined?.star,
+    awards: playerAwards(state, p.id).map(awardText),
   }))];
 }
 

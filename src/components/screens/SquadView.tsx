@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { PROGRAMS, SCHOOL, teamOverall } from '@/game/team/school';
-import { RECRUITING, campaignYears, prospectsOf, recruitChance } from '@/game/career/season';
+import { AWARD_LABEL, RECRUITING, awardText, campaignYears, playerAwards, prospectsOf, recruitChance } from '@/game/career/season';
 import { originalsEntering, upcomingOriginals } from '@/game/team/dataset';
 import { overall } from '@/game/match/engine';
 import { FAST_GROWTH, MEET, MEETINGS, TRAITS, growthBoost, meetBlock, meetingsLeft, moraleLabel, moraleOf, traitOf } from '@/game/team/people';
@@ -240,6 +240,11 @@ function PlayerProfile({ c, player: p, index, act, portraits }: {
           <div className="row" title={TRAITS[traitOf(p)].info}>
             <span className="pill club">{TRAITS[traitOf(p)].label}</span><span className="muted">{TRAITS[traitOf(p)].info}</span>
           </div>
+          {playerAwards(c, p.id).length > 0 && (
+            <div className="row" title={playerAwards(c, p.id).map((a) => `${awardText(a)} · ${a.value}`).join('\n')}>
+              {playerAwards(c, p.id).map((a, i) => <span key={i} className={`pill ${a.kind === 'mvp' ? 'club' : ''}`}>{a.year}년차 {a.comp} {AWARD_LABEL[a.kind]}</span>)}
+            </div>
+          )}
           {p.fixed && FAST_GROWTH[p.name] && (
             <div className="row" title="원작에서 농구를 막 시작해 유난히 빨리 큰 선수입니다. 실력이 낮을수록 훈련과 경기로 빨리 자라고, 실력이 오를수록 보통 속도에 가까워집니다.">
               <span className="pill warn">폭풍 성장</span>

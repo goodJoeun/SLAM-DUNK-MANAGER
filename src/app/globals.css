@@ -1106,3 +1106,7 @@ button, select, summary, label, [role="tab"], tr.click, li.click, .bench-row, .m
 /* 저장 실패 알림 */
 .day-note.save-warning { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--panel)); }
 .day-note.save-warning > svg { color: var(--bad); }
+
+/* 대회 시상 */
+.lines.awards li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; justify-content: flex-start; }
+.lines.awards li.ours { background: color-mix(in srgb, var(--gold) 10%, transparent); border-radius: 6px; padding-inline: 6px; }

@@ -320,6 +320,21 @@ export interface CompetitionResult {
   // 내 팀이 전국 대회에 나갔는지, 전국에서 우승했는지. 예전 저장에는 없다 (season.ts finishFlags가 성적 문구로 읽는다)
   national?: boolean;
   title?: boolean;
+  awards?: Award[]; // 대회 시상 (이 기능 전의 대회에는 없다)
+}
+
+// 대회 시상: 대회가 끝나면 우리 현 선수 가운데 MVP·베스트 5·득점왕·리바운드왕·어시스트왕을 뽑는다 (season.ts pickAwards)
+export type AwardKind = 'mvp' | 'best5' | 'pts' | 'reb' | 'ast';
+export interface Award {
+  year: number;
+  key: CompetitionKey;
+  comp: string; // 대회 이름
+  kind: AwardKind;
+  id: string;
+  name: string;
+  teamId: string;
+  team: string;
+  value: string; // '경기당 21.3점' 같은 근거
 }
 
 export interface CalendarDay {
@@ -416,6 +431,7 @@ export interface Career {
   lastEventKey?: EventKey;
   alumni?: Alumnus[]; // 졸업생 명부 (이 기능 전의 저장에는 그때까지의 졸업생이 없다)
   rivals?: Record<string, Rivalry>; // 학교별 우리와의 맞대결 전적 (이 기능 전의 경기는 없다)
+  awards?: Award[]; // 역대 대회 시상 (이 기능 전의 대회에는 없다)
   meetings?: Meeting1on1[]; // 감독과 선수의 면담 (최근 것만, people.ts MEET)
   promises?: CoachPromise[]; // 사건에서 감독이 한 약속 (people.ts PROMISE)
   eventHistory?: { key: EventKey; year: number }[]; // 최근에 생긴 사건 (같은 사건이 잇따라 나오지 않게, 해마다 한 번인 사건을 거르게)
@@ -452,6 +468,7 @@ export interface Alumnus extends FarewellLine {
   trait?: TraitKey;
   scouted?: boolean; // 영입한 유망주
   star?: boolean; // 특급 신입생
+  awards?: string[]; // 재학 중 받은 상 ('2년차 인터하이 MVP')
 }
 export interface Farewell {
   year: number;
