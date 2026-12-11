@@ -28,7 +28,7 @@ import type { Outlook } from './competition.ts';
 import { DATASETS, SUCCESSION, buildSchool, enrollOriginals, seasonPart } from '../team/dataset.ts';
 import { keyMoments, playerRating } from '../match/review.ts';
 import { aiStaffEffects, hireBlock, makeCandidates, staffEffects, starterStaff } from '../coach/staff.ts';
-import { moraleAfterMatch, moraleAfterTraining, moraleOvernight, rollEvent, tacticKey } from '../team/people.ts';
+import { dropPromises, moraleAfterMatch, moraleAfterTraining, moraleOvernight, rollEvent, settleMinutePromises, settleResultPromises, tacticKey } from '../team/people.ts';
 import type { TacticPick } from '../team/people.ts';
 import type { Rng } from '../rng.ts';
 import type { Game } from '../match/engine.ts';
@@ -563,6 +563,8 @@ function playMatch(state: Career, ctx: DayContext, home: string, away: string, o
     if (id === state.userTeamId) {
       const minutes = Object.fromEntries(g.box[side].players.map((p) => [p.id, p.sec]));
       moraleAfterMatch(state.teams[id], minutes, match.winner === id, official, strength[1 - side] - strength[side]);
+      const kept = settleMinutePromises(state, state.teams[id], minutes);
+      if (kept.length) (ctx.report.promises ??= []).push(...kept);
       ctx.report.userBox = g.box;
       if (g.log.length) ctx.report.moments = keyMoments(g.log, side);
       logUserGame(state, g.box[side], g.box[1 - side], official);
@@ -675,7 +677,8 @@ function playRound(state: Career, ctx: DayContext): Round | null {
       c.champion = c.bracket[0];
       c.finish[c.champion] = `${c.name} 우승`;
       c.tier[c.champion] = 5;
-      finishCompetition(state);
+      const settled = finishCompetition(state);
+      if (settled.length) (ctx.report.promises ??= []).push(...settled);
     }
     return round;
   }
@@ -727,10 +730,12 @@ function setupNational(state: Career, rng: Rng, reps: string[]) {
     : [reps[0], ...guests];
 }
 
+// 끝난 대회를 기록한다. 정산된 성적 약속을 돌려준다
 function finishCompetition(state: Career) {
   const c = state.comp!;
   c.stage = 'done';
   const tier = c.tier[state.userTeamId] ?? 0;
+  const settled = settleResultPromises(state, c.key, tier, c.finish[state.userTeamId] ?? TIER_LABEL[tier], (t) => GOAL_LABEL[t]);
   state.yearTiers = [...yearTiers(state), tier];
   if (state.bestTier == null || tier > state.bestTier) {
     state.bestTier = tier;
@@ -747,6 +752,7 @@ function finishCompetition(state: Career) {
     national: tier >= 3, // 전국 대회에서 지거나 우승한 학교만 3 이상이다 (현 예선에서 끝나면 2 이하)
     title: c.champion === state.userTeamId,
   });
+  return settled;
 }
 
 // 끝난 대회에서 내 팀이 전국 대회에 나갔는지(national), 전국에서 우승했는지(title).
@@ -1088,6 +1094,7 @@ export function playDay(state: Career, decision: DayDecision = {}): DayReport | 
 
 // 연도 전환: 성적에 따라 학교 수준이 변하고, 3학년 졸업 -> 진급 -> 신입생 입학. 임기 마지막 해가 끝나면 캠페인 종료.
 function endYear(state: Career, rng: Rng): YearSummary {
+  dropPromises(state);
   const summary: YearSummary = {
     year: state.year, final: state.year >= campaignYears(state),
     results: state.results.filter((r) => r.year === state.year),

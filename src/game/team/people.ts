@@ -9,7 +9,7 @@
 import { makeRng } from '../rng.ts';
 import { overall } from '../match/engine.ts';
 import type { Rng } from '../rng.ts';
-import type { CalendarDay, Career, CareerEvent, EventKey, Player, RatingKey, Team, TraitKey } from '../types.ts';
+import type { CalendarDay, Career, CareerEvent, CompetitionKey, EventKey, Player, RatingKey, Team, TraitKey } from '../types.ts';
 
 export const MORALE = {
   base: 60, // 보통 사기. 이 값일 때 경기력·훈련 효율 보정이 0이다
@@ -198,7 +198,11 @@ const EVENTS: Record<EventKey, EventDef> = {
     body: (a) => [`${a.name}(${a.year}학년)이 찾아왔습니다. "감독님, 저도 경기에 나가고 싶습니다. 요즘 통 기회가 없어서요."`],
     pickA: (team) => bench(team).filter((p) => moraleOf(p) < 62),
     options: [
-      { label: '다음 연습 경기에서 기회를 주겠다고 한다', hint: '사기가 크게 오릅니다. 약속을 지킬지는 감독의 몫입니다.', apply: (c) => { addMorale(c.a, 12); c.out.push(`${c.a.name}의 표정이 밝아졌습니다.`); } },
+      { label: '다음 경기에서 10분 이상 뛰게 해 주겠다고 약속한다', hint: '사기가 오릅니다. 다음 경기에서 10분 이상 뛰게 하면 더 오르고, 어기면 크게 실망합니다 (다쳐서 못 뛰면 그다음 경기로 미룹니다).', apply: (c) => {
+        addMorale(c.a, 8);
+        c.state.promises = [...(c.state.promises ?? []).filter((pr) => !(pr.kind === 'minutes' && pr.playerId === c.a.id)), { kind: 'minutes', playerId: c.a.id, year: c.state.year }];
+        c.out.push(`${c.a.name}의 표정이 밝아졌습니다. 다음 경기에서 10분 이상 뛰게 해야 합니다 (홈 화면의 '감독의 약속').`);
+      } },
       { label: '훈련에서 실력으로 증명하라고 한다', hint: '노력파·승부사에게는 자극이 되지만, 다른 선수는 상처받을 수 있습니다.', apply: (c) => {
         const t = traitOf(c.a);
         if (t === 'worker' || t === 'clutch') { addMorale(c.a, 6); grow(c, c.a, weakest(c.a, SKILLS), 0.8); c.out.push(`${josa(c.a.name, '이', '가')} 이를 악물고 훈련에 매달립니다.`); }
@@ -434,7 +438,11 @@ const EVENTS: Record<EventKey, EventDef> = {
     pickA: (team) => healthy(team),
     weight: (s) => ((s.state.trust ?? 50) < 40 ? 3 : 0),
     options: [
-      { label: '반드시 결과를 내겠다고 약속한다', hint: '신임이 조금 회복되지만, 이야기가 퍼져 부원들이 부담을 느낍니다.', apply: (c) => { trust(c, 4); everyone(c, (p) => addMorale(p, -2)); c.out.push('교장은 일단 지켜보겠다고 했습니다.'); } },
+      { label: '이번 대회에서 목표를 이루겠다고 약속한다', hint: '신임이 조금 회복되고 부원들은 부담을 느낍니다. 다음에 끝나는 대회에서 올해 목표 이상의 성적을 내면 신임이 크게 오르고, 못 내면 크게 깎입니다.', apply: (c) => {
+        trust(c, 2); everyone(c, (p) => addMorale(p, -2));
+        c.state.promises = [...(c.state.promises ?? []).filter((pr) => pr.kind !== 'results'), { kind: 'results', tier: c.state.goal?.tier ?? 2, year: c.state.year, skip: c.state.comp?.finish[c.state.userTeamId] ? c.state.comp.key : undefined }];
+        c.out.push('교장은 "그 말, 기억해 두겠습니다"라고 했습니다. 다음에 끝나는 대회의 성적으로 판가름 납니다.');
+      } },
       { label: '훈련 공개 행사를 연다', hint: '신임이 오르지만, 보여 주기식 훈련으로 전원이 조금 지칩니다.', apply: (c) => { trust(c, 6); everyone(c, (p) => cond(p, -5)); c.out.push('교장과 학부모들이 체육관을 찾았습니다. 박수가 나왔습니다.'); } },
       { label: '선수들이 크고 있다고 차분히 설명한다', hint: '교장이 납득하면 신임이 크게 오릅니다. 반반입니다.', apply: (c) => {
         if (c.rng.chance(0.5)) { trust(c, 7); c.out.push('교장이 고개를 끄덕였습니다. "그렇다면 조금 더 기다려 보지요."'); }
@@ -501,6 +509,61 @@ function officialStreak(state: Career) {
   for (const d of days) { if (games.get(d) !== won) break; n++; }
   return won ? n : -n;
 }
+
+// ---------- 감독의 약속 ----------
+// 사건에서 한 약속은 기억해 두었다가 지켰는지 따진다.
+//   출전 약속 (면담)  다음 경기에서 그 선수가 10분 이상 뛰면 지킨 것. 다쳐서 못 뛰었으면 그다음 경기로 미룬다
+//   성적 약속 (교장)  다음에 끝나는 대회에서 올해 목표 등급 이상이면 지킨 것
+// 대상 선수가 팀을 떠났거나 해가 바뀌면 조용히 없앤다.
+export const PROMISE = {
+  minutes: 600, // 출전 약속: 이만큼(초) 뛰어야 지킨 것
+  kept: 6, broken: -14, // 출전 약속을 지켰을 때·어겼을 때 그 선수의 사기
+  teamBroken: -1, // 어기면 다른 부원들도 감독의 말을 덜 믿는다
+  trustKept: 6, trustBroken: -8, // 성적 약속
+};
+export interface PromiseOutcome { from: string; title: string; lines: string[]; kept: boolean }
+
+// 경기가 끝난 뒤 출전 약속을 정산한다. minutes: 선수 id -> 뛴 시간(초)
+export function settleMinutePromises(state: Career, team: Team, minutes: Record<string, number>): PromiseOutcome[] {
+  const out: PromiseOutcome[] = [];
+  state.promises = (state.promises ?? []).filter((pr) => {
+    if (pr.kind !== 'minutes') return true;
+    const p = team.players.find((x) => x.id === pr.playerId);
+    if (!p) return false;
+    const sec = minutes[p.id] ?? 0;
+    if (sec >= PROMISE.minutes) {
+      addMorale(p, PROMISE.kept);
+      out.push({ from: '선수 면담', title: `${josa(p.name, '과', '와')}의 약속을 지켰습니다`, kept: true, lines: [`${josa(p.name, '이', '가')} ${Math.floor(sec / 60)}분을 뛰었습니다. 약속대로 기회를 줬습니다.`, `${p.name} 사기 +${PROMISE.kept}`] });
+      return false;
+    }
+    if (sec === 0 && p.injuredDays) return true; // 다쳐서 못 뛰었다: 다음 경기로 미룬다
+    addMorale(p, PROMISE.broken);
+    for (const o of healthy(team)) if (o !== p) addMorale(o, PROMISE.teamBroken);
+    out.push({ from: '선수 면담', title: `${josa(p.name, '과', '와')}의 약속을 어겼습니다`, kept: false, lines: [`${josa(p.name, '은', '는')} ${sec ? `${Math.floor(sec / 60)}분밖에` : '한 번도'} 뛰지 못했습니다. 기회를 주겠다던 약속이 지켜지지 않았습니다.`, `${p.name} 사기 ${PROMISE.broken} · 다른 부원들도 감독의 말을 덜 믿게 됐습니다`] });
+    return false;
+  });
+  return out;
+}
+
+// 대회가 끝난 뒤 성적 약속을 정산한다. tier: 이번 대회에서 우리 학교의 성적 등급, goal: 약속한 목표의 이름
+export function settleResultPromises(state: Career, key: CompetitionKey, tier: number, finish: string, goal: (tier: number) => string): PromiseOutcome[] {
+  const out: PromiseOutcome[] = [];
+  state.promises = (state.promises ?? []).filter((pr) => {
+    if (pr.kind !== 'results') return true;
+    if (pr.skip === key) { delete pr.skip; return true; } // 이미 탈락해 있던 대회: 다음 대회로 따진다
+    const kept = tier >= pr.tier;
+    state.trust = clamp((state.trust ?? 50) + (kept ? PROMISE.trustKept : PROMISE.trustBroken), 0, 100);
+    out.push({
+      from: '교장실', title: kept ? '교장과의 약속을 지켰습니다' : '교장과의 약속을 지키지 못했습니다', kept,
+      lines: [`약속한 목표: ${goal(pr.tier)} · 이번 대회 성적: ${finish}`, kept ? `교장이 흡족해합니다. 신임 +${PROMISE.trustKept}` : `교장의 눈빛이 싸늘합니다. 신임 ${PROMISE.trustBroken}`],
+    });
+    return false;
+  });
+  return out;
+}
+
+// 해가 바뀌면 남은 약속은 없앤다 (지킬 경기가 더 없다)
+export function dropPromises(state: Career) { delete state.promises; }
 
 // 내일을 연습 경기로 바꾼다 (훈련일일 때만)
 function bookFriendly(c: EventCtx, strong: boolean) {

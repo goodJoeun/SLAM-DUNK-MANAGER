@@ -231,6 +231,11 @@ export function buildMessages(
     });
   }
 
+  // 오늘 정산된 감독의 약속
+  for (const pr of r.promises ?? []) {
+    out.push({ ...when, kind: 'event', from: pr.from, title: pr.title, summary: pr.lines[0], body: pr.lines });
+  }
+
   if (r.farewell) {
     const f = r.farewell;
     out.push({

@@ -1,4 +1,4 @@
-import { rivalPrep, tacticsRead, PREPARATION, SEASON, campaignYears, finishFlags, knownOpponents, prepProgress, seasonGoal, today, userHasBye, userMatchDays, RECRUITING } from '@/game/career/season';
+import { GOAL_LABEL, rivalPrep, tacticsRead, PREPARATION, SEASON, campaignYears, finishFlags, knownOpponents, prepProgress, seasonGoal, today, userHasBye, userMatchDays, RECRUITING } from '@/game/career/season';
 import { PROGRAMS, INTENSITY, teamOverall } from '@/game/team/school';
 import type { Career, Team, Today } from '@/game/types';
 import type { Act, PlayingState } from '@/state/useGame';
@@ -9,7 +9,7 @@ import {
   Attr, CalendarStrip, CondBar, Crest, DEFENSE, FOCUS, FormPills, Icon, PageTitle, Panel, PosBadge, ResultList, SchoolName, clubColor, mean, teamName, usePhone, userTeam,
 } from '@/components/shared/ui';
 import { scoutReport } from '@/game/coach/scouting';
-import { describeEvent, moraleLabel, teamMorale } from '@/game/team/people';
+import { PROMISE, describeEvent, josa, moraleLabel, teamMorale } from '@/game/team/people';
 import type { ViewProps } from '@/components/shared/ui';
 
 const STAGE_SHORT: Record<string, string> = { group: '조별 리그', finalLeague: '결승 리그', playoff: '플레이오프', knockout: '토너먼트', national: '전국 대회', done: '종료' };
@@ -86,6 +86,35 @@ function EventPanel({ S, act }: { S: PlayingState; act: Act }) {
   );
 }
 
+// 감독이 사건에서 한 약속 (지켰는지는 다음 경기·다음에 끝나는 대회에서 따진다)
+// 출전 약속은 선발로 세우면 거의 지켜진다 (벤치에 두면 AI 교체로는 네 번에 한 번쯤)
+function PromiseNotice({ c, act }: { c: Career; act: Act }) {
+  const team = c.teams[c.userTeamId];
+  const list = (c.promises ?? []).flatMap((pr) => {
+    if (pr.kind === 'results') return [{ key: 'results', text: `교장에게: ${pr.skip ? '다음 대회' : '다음에 끝나는 대회'}에서 ${GOAL_LABEL[pr.tier]}`, start: null }];
+    const i = team.players.findIndex((x) => x.id === pr.playerId);
+    const p = team.players[i];
+    if (!p) return [];
+    return [{
+      key: p.id,
+      text: `${josa(p.name, '을', '를')} 다음 경기에서 ${PROMISE.minutes / 60}분 이상 뛰게 하기${p.injuredDays ? ' (부상 중 · 돌아온 뒤 경기로 미룸)' : i < 5 ? ' · 선발' : ''}`,
+      start: !p.injuredDays && i >= 5 ? p : null,
+    }];
+  });
+  if (!list.length) return null;
+  return (
+    <div className="notice" title="지키면 사기·신임이 오르고, 어기면 크게 깎입니다">
+      <b>감독의 약속</b>
+      {list.map((x) => (
+        <div key={x.key} className="row" style={{ gap: 8, marginTop: 4 }}>
+          <span style={{ flex: 1, minWidth: 180 }}>{x.text}</span>
+          {x.start && <button className="btn small" onClick={() => act('starter', Math.min(4, Math.max(0, x.start!.pos - 1)), x.start!.id)} title="선발로 세우면 AI 교체로도 대개 10분 넘게 뜁니다. 직접 지휘하며 교체로 채워도 됩니다">선발로 세우기</button>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function NextMatchPanel({ S, act, d, team }: { S: PlayingState; act: Act; d: Today; team: Team }) {
   const c = S.career;
   if (d.userMatch) {
@@ -116,6 +145,7 @@ function NextMatchPanel({ S, act, d, team }: { S: PlayingState; act: Act; d: Tod
         {m.official && tacticsRead(S.career).bonus > 0 && (
           <p style={{ textAlign: 'center' }}><span className="pill bad" title="같은 공격 중심·수비를 되풀이해 상대가 대비해 왔습니다. 전술 화면에서 공격 중심이나 수비를 바꾸면 풀립니다">전술이 읽힘 · 상대 능력치 +{tacticsRead(S.career).bonus.toFixed(1)}</span></p>
         )}
+        <PromiseNotice c={c} act={act} />
         <OpponentBrief S={S} d={d} />
         <div className="row" style={{ justifyContent: 'center' }}>
           <button className="btn" onClick={() => act('screen', 'tactics')}><Icon name="tactics" />전술·선발 확인</button>
@@ -150,6 +180,7 @@ function NextMatchPanel({ S, act, d, team }: { S: PlayingState; act: Act; d: Tod
   const prep = d.prep;
   return (
     <Panel title="오늘" className="h-today" action={<button className="btn ghost small" onClick={() => act('screen', 'schedule')}>전체 일정</button>}>
+      <PromiseNotice c={c} act={act} />
       <div className="kv">
         <div><small>오늘의 훈련</small><b style={{ fontSize: 15 }}>{plan}</b></div>
         <div>

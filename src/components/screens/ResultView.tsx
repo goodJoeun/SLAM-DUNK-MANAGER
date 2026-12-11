@@ -10,6 +10,7 @@ import { quarterScores } from './MatchBoards';
 import Portrait from '@/components/shared/Portrait';
 import { Attr, Crest, Icon, PosBadge, Rating, Seg, clubVars, condClass, usePhone } from '@/components/shared/ui';
 import type { ViewProps } from '@/components/shared/ui';
+import { PROMISE } from '@/game/team/people';
 
 type Tab = 'box' | 'shots' | 'log' | 'review';
 const TABS: [Tab, string][] = [['box', '박스스코어'], ['shots', '슛 분포'], ['log', '중계 기록'], ['review', '코치 총평']];
@@ -134,6 +135,18 @@ export default function ResultView({ S, act, match: m, faces }: ViewProps & { ma
   const review = useMemo(() => reviewMatch(box[m.side], box[1 - m.side], mine.tactics, expected), [box, m.side]);
   const moments = useMemo(() => keyMoments(log, m.side), [log, m.side]);
   const lines = keyOnly ? log.filter((e) => KEY_EVENT.test(e.text)) : log;
+  // 이 경기에 걸린 출전 약속: 결과를 반영할 때 정산된다 (people.ts settleMinutePromises)
+  const roster = S.career.teams[mine.id ?? '']?.players ?? [];
+  const promises = (S.career.promises ?? []).flatMap((pr) => {
+    const p = pr.kind === 'minutes' ? roster.find((x) => x.id === pr.playerId) : undefined;
+    if (!p) return [];
+    const sec = box[m.side].players.find((x) => x.id === p.id)?.sec ?? 0;
+    const kept = sec >= PROMISE.minutes;
+    const text = kept ? `${Math.floor(sec / 60)}분을 뛰었습니다. 약속을 지켰습니다`
+      : sec === 0 && p.injuredDays ? '다쳐서 뛰지 못했습니다. 약속은 다음 경기로 미룹니다'
+      : `${sec ? `${Math.floor(sec / 60)}분밖에` : '한 번도'} 뛰지 못했습니다. 약속을 어겼습니다`;
+    return [{ id: p.id, name: p.name, text, kept }];
+  });
   const teamSide = (i: number) => (
     <div className={`rs-team ${i === 1 ? 'away' : ''} ${view.teams[i].score < view.teams[1 - i].score ? 'lost' : ''}`} style={clubVars(view.teams[i].name)}>
       <div className="rs-who"><b>{view.teams[i].name}</b><span className="rs-score">{view.teams[i].score}</span></div>
@@ -159,6 +172,8 @@ export default function ResultView({ S, act, match: m, faces }: ViewProps & { ma
         </div>
         {teamSide(1)}
       </header>
+
+      {promises.map((x) => <div key={x.id} className={`notice ${x.kept ? '' : 'bad'}`} style={{ margin: '10px 0 0' }}><b>감독의 약속 · {x.name}</b> · {x.text}</div>)}
 
       {/* 넓은 화면은 박스스코어부터 보이므로, 왜 이기고 졌는지 한 줄을 점수 바로 아래에 먼저 적는다 (휴대폰은 총평 탭이 먼저다) */}
       {!phone && tab !== 'review' && review.length > 0 && (

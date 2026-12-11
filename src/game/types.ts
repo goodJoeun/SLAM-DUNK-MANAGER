@@ -64,6 +64,8 @@ export type EventKey = 'benchTalk' | 'nightPractice' | 'quarrel' | 'exam' | 'alu
   | 'nerves' | 'losing' | 'newspaper' | 'comeback' | 'campNight' | 'captain' | 'seniorLast' | 'principal' | 'support' | 'spy' | 'gymShare';
 // 감독의 결정을 기다리는 사건. a·b = 주인공 선수 id
 export interface CareerEvent { key: EventKey; a: string; b?: string }
+// 감독이 사건에서 한 약속: 출전(그 선수를 다음 경기에서 10분 이상) 또는 성적(다음에 끝나는 대회에서 tier 등급 이상)
+export type CoachPromise = { kind: 'minutes'; playerId: string; year: number } | { kind: 'results'; tier: number; year: number; skip?: CompetitionKey }; // skip: 약속할 때 이미 탈락해 있던 대회 (그다음 대회로 따진다)
 
 export interface Team {
   id: string;
@@ -411,6 +413,7 @@ export interface Career {
   event?: CareerEvent; // 오늘 감독이 결정해야 하는 사건 (고르기 전에는 하루를 진행할 수 없다)
   lastEventDay?: number;
   lastEventKey?: EventKey;
+  promises?: CoachPromise[]; // 사건에서 감독이 한 약속 (people.ts PROMISE)
   eventHistory?: { key: EventKey; year: number }[]; // 최근에 생긴 사건 (같은 사건이 잇따라 나오지 않게, 해마다 한 번인 사건을 거르게)
   gameLog?: Record<string, GameLine[]>; // 우리 선수별 경기 기록 (재학 중인 선수만 남긴다)
   trend?: Record<string, TrendPoint[]>; // 우리 선수별 종합 능력치 변화
@@ -532,6 +535,7 @@ export interface DayReport {
   draw?: DrawInfo; // 오늘 일과 뒤에 다음 대회의 대진이 발표됐으면 그 내용
   yearEnd: YearSummary | null;
   farewell?: Farewell; // 오늘로 올해 내 팀의 경기가 모두 끝나 3학년이 은퇴했다
+  promises?: { from: string; title: string; lines: string[]; kept: boolean }[]; // 오늘 정산된 감독의 약속
 }
 
 // ---------- 데이터 파일 ----------
