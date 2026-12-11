@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useDialog } from '@/components/shared/dialog';
 import { TRAITS, traitOf } from '@/game/team/people';
 import { POS_NAME } from '@/components/shared/ui';
+import { meetingText } from './RecordsView';
 import type { Player } from '@/game/types';
 
 // 다른 학교 선수 한 명을 크게 보는 창: 사진을 크게 보여 주고, 좌우로 넘겨 명단을 훑어볼 수 있다.
@@ -170,6 +171,21 @@ export default function SchoolView({ S, act, team }: ViewProps & { team: Team })
               </ul>
             </Panel>
           )}
+          {c.rivals?.[team.id] && (() => {
+            const r = c.rivals[team.id];
+            return (
+              <Panel title="우리와의 전적">
+                <div className="kv">
+                  <div><small>공식전</small><b className={r.w > r.l ? 'good' : r.w < r.l ? 'bad' : ''}>{r.w}승 {r.l}패</b></div>
+                  <div><small>연습 경기</small><b>{r.pw}승 {r.pl}패</b></div>
+                </div>
+                <ul className="lines">
+                  {r.lastOfficial && <li><span className="muted">지난 공식전</span><b>{meetingText(r.lastOfficial)}</b></li>}
+                  {r.lastPractice && <li><span className="muted">지난 연습 경기</span><b>{meetingText(r.lastPractice)}</b></li>}
+                </ul>
+              </Panel>
+            );
+          })()}
           <Panel title={comp ? `${comp.name} 성적` : '대회 성적'}>
             {comp && (row || played.length > 0) ? (
               <>

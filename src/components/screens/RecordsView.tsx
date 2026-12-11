@@ -1,7 +1,40 @@
-import { POS, PageTitle, Panel, pct } from '@/components/shared/ui';
+import { POS, PageTitle, Panel, SchoolName, pct } from '@/components/shared/ui';
 import type { ViewProps } from '@/components/shared/ui';
 import { TRAITS } from '@/game/team/people';
-import type { Alumnus } from '@/game/types';
+import type { Alumnus, Meeting, Rivalry } from '@/game/types';
+
+// 맞대결 한 경기: "1년차 인터하이 현 예선 C조 3차전 77 : 104 패"
+export const meetingText = (m: Meeting) => `${m.year}년차 ${m.label} ${m.us} : ${m.them} ${m.us > m.them ? '승' : '패'}`;
+
+// 한 학교와의 맞대결 전적 한 줄 (경기 날 카드·학교 화면)
+export function HeadToHead({ r }: { r: Rivalry }) {
+  const parts = [
+    r.w + r.l > 0 && `공식전 ${r.w}승 ${r.l}패`,
+    r.pw + r.pl > 0 && `연습 경기 ${r.pw}승 ${r.pl}패`,
+    r.lastOfficial ? `지난 공식전: ${meetingText(r.lastOfficial)}` : r.lastPractice && `지난 경기: ${meetingText(r.lastPractice)}`,
+  ].filter(Boolean);
+  return <>{parts.join(' · ')}</>;
+}
+
+// 맞대결 전적표: 많이 붙은 학교부터 (공식전 먼저)
+function RivalsTable({ rivals, onPick }: { rivals: Record<string, Rivalry>; onPick: (id: string) => void }) {
+  const rows = Object.entries(rivals).sort(([, a], [, b]) => (b.w + b.l) - (a.w + a.l) || (b.pw + b.pl) - (a.pw + a.pl));
+  return (
+    <div className="table-wrap"><table className="data">
+      <thead><tr><th className="l">학교</th><th>공식전</th><th>연습 경기</th><th className="l">지난 공식전</th></tr></thead>
+      <tbody>
+        {rows.map(([id, r]) => (
+          <tr key={id}>
+            <td className="l"><SchoolName id={id} name={r.name} onPick={onPick} /></td>
+            <td>{r.w + r.l ? <><b className={r.w > r.l ? 'good' : r.w < r.l ? 'bad' : ''}>{r.w}승 {r.l}패</b></> : <span className="faint">-</span>}</td>
+            <td>{r.pw + r.pl ? `${r.pw}승 ${r.pl}패` : <span className="faint">-</span>}</td>
+            <td className="l">{r.lastOfficial ? meetingText(r.lastOfficial) : <span className="faint">-</span>}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+  );
+}
 
 // 졸업생 명부: 내 임기 중에 졸업한 선수 (최근 졸업 먼저, 같은 해는 종합 능력치 순)
 export function AlumniTable({ list }: { list: Alumnus[] }) {
@@ -41,7 +74,7 @@ export default function RecordsView({ S, act }: ViewProps) {
   const mine = Object.values(c.stats).filter((s) => s.teamId === c.userTeamId && s.gp > 0).sort((a, b) => b.pts / b.gp - a.pts / a.gp);
   return (
     <div className="page">
-      <PageTitle title="기록" sub={`${c.year}년차 공식전 기준 · 우리 학교 선수 기록, 졸업생 명부, 역대 대회 성적`}>
+      <PageTitle title="기록" sub={`${c.year}년차 공식전 기준 · 우리 학교 선수 기록, 졸업생 명부, 맞대결 전적, 역대 대회 성적`}>
         <button className="btn small" onClick={() => act('screen', 'leaders')}>현·대회 선수 순위는 리더보드에서</button>
       </PageTitle>
       <Panel title="우리 학교 선수 기록 · 경기당 평균" flush action={mine.length > 0 && <span className="hint">경기 수만 합계 · 선수를 누르면 상세</span>}>
@@ -62,6 +95,9 @@ export default function RecordsView({ S, act }: ViewProps) {
       </Panel>
       <Panel title="졸업생 명부" flush action={<span className="hint">내 임기 중에 졸업한 선수 · 기록은 내 임기 중 공식전</span>}>
         {c.alumni?.length ? <AlumniTable list={c.alumni} /> : <p className="empty">아직 졸업한 선수가 없습니다. 졸업식 날 3학년의 기록이 여기에 남습니다.</p>}
+      </Panel>
+      <Panel title="맞대결 전적" flush action={<span className="hint">우리와 붙은 학교 · 학교 이름을 누르면 학교 정보</span>}>
+        {c.rivals && Object.keys(c.rivals).length ? <RivalsTable rivals={c.rivals} onPick={(id) => act('school', id)} /> : <p className="empty">아직 맞대결 기록이 없습니다. 경기를 치를 때마다 쌓입니다.</p>}
       </Panel>
       <Panel title="역대 대회 성적" flush>
         {c.results.length ? (

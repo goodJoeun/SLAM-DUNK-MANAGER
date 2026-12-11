@@ -34,7 +34,7 @@ import type { Rng } from '../rng.ts';
 import type { Game } from '../match/engine.ts';
 import type {
   BoardRow, BoxTeam, CalendarDay, Career, Competition, CompetitionKey, CompetitionResult, DatasetKey, DayReport, DayType, Format, Group,
-  Farewell, FarewellLine, GameLine, IntensityKey, Leader, LeaderKey, Match, NameStyle, Player, PrepInfo, DrawInfo, ProgramKey, Round, SeasonStat, Stage, Team, Today, TrainingChoice, UserMatchInfo, Prospect, YearReview, YearSummary,
+  Farewell, FarewellLine, GameLine, Meeting, IntensityKey, Leader, LeaderKey, Match, NameStyle, Player, PrepInfo, DrawInfo, ProgramKey, Round, SeasonStat, Stage, Team, Today, TrainingChoice, UserMatchInfo, Prospect, YearReview, YearSummary,
 } from '../types.ts';
 
 // 직접 지휘하는 경기 (prepareUserMatch의 결과)
@@ -537,6 +537,8 @@ function playMatch(state: Career, ctx: DayContext, home: string, away: string, o
   if (away === state.userTeamId) [home, away] = [away, home]; // 내 팀은 늘 첫 번째(화면 왼쪽)에 둔다. 홈·원정의 유불리는 없다
   const pre = ctx.pre && ctx.pre.home === home && ctx.pre.away === away ? ctx.pre.game : null;
   const prep = prepFor(state, home, away, official);
+  const mine = home === state.userTeamId; // 내 팀은 늘 home이다
+  const label = mine ? (official ? officialPairing(state)?.label ?? '공식전' : '연습 경기') : '';
   const g = pre
     ? (pre.finished ? pre.result() : pre.playToEnd())
     : simulateGame(state.teams[home], state.teams[away], { seed: ctx.rng.int(0, 2 ** 31), prep });
@@ -553,6 +555,7 @@ function playMatch(state: Career, ctx: DayContext, home: string, away: string, o
     state.tacticLog = [...(state.tacticLog ?? []), tacticKey(state.teams[state.userTeamId].tactics)].slice(-READ.window);
   }
   const match: Match = { home, away, homeScore: g.score.home, awayScore: g.score.away, winner: g.winner === 'home' ? home : away, overtime: g.periods > 4 };
+  if (mine) recordMeeting(state, away, { year: state.year, us: match.homeScore, them: match.awayScore, label }, official);
 
   // 경기 경험·컨디션·부상 반영 (우리 현 학교만 추적한다)
   const strength = [teamOverall(state.teams[home]), teamOverall(state.teams[away])];
@@ -953,6 +956,14 @@ function careerLine(state: Career, p: Player): FarewellLine {
     games: games.length, pts: avg('pts'), reb: avg('reb'), ast: avg('ast'),
     best: best && best.pts > 0 ? { pts: best.pts, opponent: best.opponent, year: best.year } : undefined,
   };
+}
+
+// 우리 학교와 상대의 맞대결 전적에 한 경기를 더한다
+function recordMeeting(state: Career, oppId: string, m: Meeting, official: boolean) {
+  const r = ((state.rivals ??= {})[oppId] ??= { name: state.teams[oppId].name, w: 0, l: 0, pw: 0, pl: 0 });
+  const won = m.us > m.them;
+  if (official) { if (won) r.w++; else r.l++; r.lastOfficial = m; }
+  else { if (won) r.pw++; else r.pl++; r.lastPractice = m; }
 }
 
 // 졸업하는 우리 선수를 졸업생 명부에 남긴다 (경기 기록을 지우기 전에)
