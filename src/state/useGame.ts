@@ -73,6 +73,7 @@ export interface GameState {
   portraits: Record<string, string>;
   prefs: MatchPrefs;
   dayNote?: DayNote | null;
+  saveFailed?: boolean; // 마지막 저장이 실패했다 (저장 공간이 가득 찼거나 막혔다). 어느 화면에서든 알리고 파일로 내보내게 한다
   lastEvent?: { title: string; chosen: string; result: string[]; day: number }; // 방금 결정한 사건의 결과 (그날 홈 화면에 보여 준다)
   farewell?: Farewell | null; // 방금 은퇴한 3학년을 돌아보는 창 (닫으면 사라진다. 받은 소식에도 남는다)
 }
@@ -100,8 +101,10 @@ function removeKey(key: string) {
 
 function save(S: GameState) {
   if (!S.career || !S.slot) return;
-  writeJson(saveKey(S.slot), S.career);
-  writeJson(inboxKey(S.slot), S.inbox);
+  const ok = writeJson(saveKey(S.slot), S.career);
+  // 소식은 게임보다 덜 중요하다: 소식만 못 썼으면 오래된 소식을 덜어 내고 다시 써 본다
+  const inbox = writeJson(inboxKey(S.slot), S.inbox) || writeJson(inboxKey(S.slot), S.inbox.slice(0, 20));
+  S.saveFailed = !ok || !inbox;
 }
 
 // 직접 지휘하던 경기의 저장. 엔진의 경기는 그대로 저장할 수 없어, 엔진에 넣은 조작(calls)을 적어 두고
@@ -126,15 +129,17 @@ function saveMatch(S: GameState) {
   if (m.pending) return; // 연출 중에는 화면이 엔진보다 한 공격권 뒤에 있다. 결과를 드러낸 뒤에 저장한다
   const calls = callsOf(m.game);
   if (!calls?.length) { removeKey(matchKey(S.slot)); return; } // 아직 아무것도 하지 않은 경기
+  if (!writeJson(matchKey(S.slot), matchData(S.career, m, calls))) S.saveFailed = true;
+}
+function matchData(career: Career, m: ActiveMatch, calls: Call[]): MatchSave {
   const { score } = m.game.result();
-  const data: MatchSave = {
-    v: 1, year: S.career.year, dayIndex: S.career.dayIndex, home: m.home, away: m.away, counter: m.counter, calls, score: [score.home, score.away],
+  return {
+    v: 1, year: career.year, dayIndex: career.dayIndex, home: m.home, away: m.away, counter: m.counter, calls, score: [score.home, score.away],
     ui: {
       notes: m.notes, flags: m.flags, periodMark: m.periodMark, breakInfo: m.breakInfo, pause: m.pause, pauseFix: m.pauseFix,
       endSeen: m.endSeen, scene: m.scene, lastEnd: m.lastEnd, talk: m.talk,
     },
   };
-  writeJson(matchKey(S.slot), data);
 }
 
 const savedMatchFor = (slot: number, c: Career) => {
@@ -180,6 +185,14 @@ export function bundleOf(slot: number): SaveBundle | null {
   const career = readJson<Career | null>(saveKey(slot), null);
   if (!career?.teams?.[career.userTeamId]) return null;
   return { app: 'slam-dunk-manager', v: 1, exportedAt: new Date().toISOString(), career, inbox: readJson<Message[]>(inboxKey(slot), []), match: readJson<MatchSave | null>(matchKey(slot), null) };
+}
+// 지금 하고 있는 게임 (저장에 실패했을 때 저장소 대신 메모리에서 꺼내 파일로 내보낸다)
+export function currentBundle(S: GameState): SaveBundle | null {
+  if (!S.career) return null;
+  const m = S.match;
+  const calls = m && !m.pending ? callsOf(m.game) : null;
+  const match = m && calls?.length ? matchData(S.career, m, calls) : null;
+  return { app: 'slam-dunk-manager', v: 1, exportedAt: new Date().toISOString(), career: S.career, inbox: S.inbox, match };
 }
 const firstEmpty = (slots: (SlotInfo | null)[]) => SLOTS.find((n, i) => !slots[i]) ?? 0;
 // 이어하기가 열 칸: 마지막으로 하던 칸, 비었으면 게임이 있는 첫 칸
@@ -537,6 +550,7 @@ const actions = {
     writeJson(PORTRAIT_KEY, next);
   },
   dismissDayNote({ S }: Ctx) { S.dayNote = null; },
+  retrySave({ S }: Ctx) { save(S); if (!S.saveFailed) saveMatch(S); },
   dismissFarewell({ S }: Ctx) { S.farewell = null; },
   readAll({ S }: Ctx) { for (const m of S.inbox) m.unread = false; save(S); },
   program({ S }: Ctx, key: ProgramKey) {

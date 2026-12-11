@@ -5,7 +5,8 @@ import { campaignYears, today } from '@/game/career/season';
 import { PROGRAMS, INTENSITY, teamOverall } from '@/game/team/school';
 import type { Today } from '@/game/types';
 import type { ScreenKey } from '@/state/useGame';
-import { REST_ADVICE } from '@/state/useGame';
+import { REST_ADVICE, currentBundle } from '@/state/useGame';
+import { deliverFile, encodeSave, saveFileName } from '@/state/transfer';
 import { Attr, CondBar, Crest, Icon, clubVars, mean, usePhone, userTeam } from '@/components/shared/ui';
 import { useDialog } from '@/components/shared/dialog';
 import EventModal, { eventKey, resultKey } from './EventModal';
@@ -282,6 +283,7 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
       )}
 
       <div className="content">
+        {S.saveFailed && <SaveWarning S={S} act={act} />}
         {/* 방금 보낸 하루의 결과: 다음 날로 넘어가거나 닫기 전까지 어느 화면에서든 보인다 */}
         {!inMatch && note && note.year === c.year && note.dayIndex === c.dayIndex && (
           <div key={`${note.year}-${note.dayIndex}`} className="day-note" role="status">
@@ -312,6 +314,31 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
         : farewell
           ? <FarewellModal f={farewell} onClose={() => act('dismissFarewell')} />
           : popup && <EventModal S={S} act={act} onClose={() => setClosed(popupKey)} />}
+    </div>
+  );
+}
+
+// 저장 실패 알림: 브라우저 저장 공간이 가득 찼거나 막혀 진행이 저장되지 않을 때. 지금 게임을 파일로 내보내게 한다
+function SaveWarning({ S, act }: Pick<ViewProps, 'S' | 'act'>) {
+  const [msg, setMsg] = useState('');
+  const exportNow = async () => {
+    const bundle = currentBundle(S);
+    if (!bundle) return;
+    try {
+      const how = await deliverFile(await encodeSave(bundle), saveFileName(bundle));
+      if (how !== 'cancel') setMsg(`파일로 ${how === 'shared' ? '보냈습니다' : '내려받았습니다'}. 표지의 "이어하기 → 파일로 이어하기"로 다시 열 수 있습니다.`);
+    } catch {
+      setMsg('파일을 만들지 못했습니다. 다시 시도해 주세요.');
+    }
+  };
+  return (
+    <div className="day-note save-warning" role="alert">
+      <Icon name="alert" />
+      <b>저장하지 못했습니다</b>
+      <span>{msg || '브라우저 저장 공간이 가득 찼거나 막혀 있습니다. 이대로 창을 닫으면 마지막 저장 뒤의 진행이 사라지니, 지금 게임을 파일로 내보내 두세요.'}</span>
+      <span className="spacer" />
+      <button className="btn small primary" onClick={exportNow}>파일로 내보내기</button>
+      <button className="btn ghost small" onClick={() => act('retrySave')}>다시 저장</button>
     </div>
   );
 }
