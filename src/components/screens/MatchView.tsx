@@ -184,18 +184,6 @@ function BreakPanel({ info, mine, opp, side, tiredAt, onResume, talk, onTalk }: 
         </div>
         <button className="btn primary" onClick={onResume}><Icon name="next" />{next} 시작</button>
       </div>
-      <div className="break-body">
-        <table className="quarters d-only">
-          <thead><tr><th>{periodLabel(info.period)} 기록</th><th>{mine.name}</th><th>{opp.name}</th></tr></thead>
-          <tbody>{rows.map(([label, a, b]) => <tr key={label}><td>{label}</td><td>{a}</td><td>{b}</td></tr>)}</tbody>
-        </table>
-        <ul className="lines">
-          <li><span className="muted">지친 선수</span><span>{tired.length ? tired.map((p) => `${p.name} ${p.energy}`).join(', ') : '없음'}</span></li>
-          <li><span className="muted">파울 3개 이상</span><span className={fouls.some((p) => p.pf >= 4) ? 'bad' : ''}>{fouls.length ? fouls.map((p) => `${p.name} ${p.pf}개`).join(', ') : '없음'}</span></li>
-          <li><span className="muted">상대 최다 득점</span><span>{rival.pts ? `${rival.name} ${rival.pts}점` : '없음'}</span></li>
-          <li><span className="muted">남은 작전 타임</span><span>{mine.timeoutsLeft}회</span></li>
-        </ul>
-      </div>
       {info.period === 2 && (
         <div className="talk">
           <b>하프타임 한마디</b>
@@ -216,6 +204,18 @@ function BreakPanel({ info, mine, opp, side, tiredAt, onResume, talk, onTalk }: 
           )}
         </div>
       )}
+      <div className="break-body">
+        <table className="quarters d-only">
+          <thead><tr><th>{periodLabel(info.period)} 기록</th><th>{mine.name}</th><th>{opp.name}</th></tr></thead>
+          <tbody>{rows.map(([label, a, b]) => <tr key={label}><td>{label}</td><td>{a}</td><td>{b}</td></tr>)}</tbody>
+        </table>
+        <ul className="lines">
+          <li><span className="muted">지친 선수</span><span>{tired.length ? tired.map((p) => `${p.name} ${p.energy}`).join(', ') : '없음'}</span></li>
+          <li><span className="muted">파울 3개 이상</span><span className={fouls.some((p) => p.pf >= 4) ? 'bad' : ''}>{fouls.length ? fouls.map((p) => `${p.name} ${p.pf}개`).join(', ') : '없음'}</span></li>
+          <li><span className="muted">상대 최다 득점</span><span>{rival.pts ? `${rival.name} ${rival.pts}점` : '없음'}</span></li>
+          <li><span className="muted">남은 작전 타임</span><span>{mine.timeoutsLeft}회</span></li>
+        </ul>
+      </div>
       <p className="hint">쉬는 시간입니다. 전술을 손보고, 코트 위 선수를 눌러 교체한 뒤 다음 쿼터를 시작하세요.</p>
     </div>
   );
