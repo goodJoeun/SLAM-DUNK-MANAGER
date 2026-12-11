@@ -345,11 +345,12 @@ export function mergeTraining(old: Message, d: MessageDraft): MessageDraft {
 export const quiet = (d: MessageDraft) => d.kind === 'round' && !d.round?.matches.some((m) => m.mine);
 
 // AI 코치에게 여러 날을 맡겼을 때의 훈련 요약
-export function trainingDigest(last: DayReport, days: number, growth: GrowthEvent[]): MessageDraft {
+// plan: 감독이 정한 훈련으로 넘겼으면 그 훈련 (없으면 AI 코치가 맡았다)
+export function trainingDigest(last: DayReport, days: number, growth: GrowthEvent[], plan: string | null = null): MessageDraft {
   return {
     year: last.year, day: last.day, phase: last.phase,
-    kind: 'training', from: 'AI 코치',
-    title: `AI 코치 훈련 보고 (${days}일)`,
+    kind: 'training', from: plan ? '코치진' : 'AI 코치',
+    title: plan ? `훈련 보고 (${days}일 · ${plan})` : `AI 코치 훈련 보고 (${days}일)`,
     summary: milestones(growth) || (growth.length ? `능력치 상승 ${growth.length}건` : '눈에 띄는 변화 없음'),
     growth,
   };

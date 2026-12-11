@@ -5,6 +5,7 @@ import { campaignYears, today } from '@/game/career/season';
 import { PROGRAMS, INTENSITY, teamOverall } from '@/game/team/school';
 import type { Today } from '@/game/types';
 import type { ScreenKey } from '@/state/useGame';
+import { REST_ADVICE } from '@/state/useGame';
 import { Attr, CondBar, Crest, Icon, clubVars, mean, usePhone, userTeam } from '@/components/shared/ui';
 import { useDialog } from '@/components/shared/dialog';
 import EventModal, { eventKey, resultKey } from './EventModal';
@@ -74,7 +75,6 @@ function MoreSheet({ current, onPick, onFeedback, onClose }: { current: ScreenKe
   );
 }
 
-const REST_ADVICE = { low: 60, beforeMatch: 75 }; // 이 컨디션 아래에서 훈련을 이어 가려 하면 휴식을 권한다
 
 function NextChip({ d }: { d: Today }) {
   const next = d.userMatch ? `오늘 · ${d.userMatch.opponent}` : d.daysToNextMatch == null ? '올해 남은 경기 없음' : `${d.daysToNextMatch}일 후`;
@@ -179,9 +179,16 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
     <>
       {!d.userMatch && !ceremony && (
         d.daysToNextMatch == null
-          ? <button className="btn ghost" data-tour="auto" onClick={() => (decision ? setClosed(null) : act('auto'))} title={decision ? '먼저 오늘의 결정을 내려야 합니다. 누르면 결정 창을 엽니다' : '올해 경기는 모두 끝났습니다. AI 코치가 학년이 끝나는 날까지 훈련을 맡습니다'}>졸업식까지 진행</button>
+          ? <button className="btn ghost" data-tour="auto" onClick={() => (decision ? setClosed(null) : act('auto'))} title={decision ? '먼저 오늘의 결정을 내려야 합니다. 누르면 결정 창을 엽니다' : `올해 경기는 모두 끝났습니다. 학년이 끝나는 날까지 ${S.prefs.skip === 'mine' ? `정해 둔 훈련(${plan})으로` : 'AI 코치가 훈련을 맡아'} 넘어갑니다. 방식은 훈련 화면에서 바꿉니다`}>졸업식까지 진행</button>
           // 결정을 기다리는 사건이 있으면 넘어가지 않으므로, 조용히 무시하는 대신 결정 창을 다시 연다
-          : <button className="btn ghost" data-tour="auto" onClick={() => (decision ? setClosed(null) : act('auto'))} title={decision ? '먼저 오늘의 결정을 내려야 합니다. 누르면 결정 창을 엽니다' : 'AI 코치가 다음 경기일까지 훈련을 맡습니다. 감독이 결정할 일이 생기면 멈춥니다'}>다음 경기까지<span className="d-only"> · AI 훈련</span></button>
+          // 훈련 화면에서 마지막으로 고른 방식(내 훈련 / AI 코치)으로 넘긴다
+          : <button className="btn ghost skip" data-tour="auto" onClick={() => (decision ? setClosed(null) : act('auto'))}
+            title={decision ? '먼저 오늘의 결정을 내려야 합니다. 누르면 결정 창을 엽니다'
+              : S.prefs.skip === 'mine' ? `정해 둔 훈련(${plan})으로 다음 경기일까지 넘어갑니다. 팀 컨디션이 ${REST_ADVICE.low} 아래인 날(경기 전날은 ${REST_ADVICE.beforeMatch} 아래)은 쉽니다. 감독이 결정할 일이 생기면 멈춥니다. 방식은 훈련 화면에서 바꿉니다`
+                : 'AI 코치가 다음 경기일까지 훈련을 맡습니다. 감독이 결정할 일이 생기면 멈춥니다. 방식은 훈련 화면에서 바꿉니다'}>
+            다음 경기까지<span className="d-only"> · {S.prefs.skip === 'mine' ? '내 훈련' : 'AI 훈련'}</span>
+            <small className="m-only">{S.prefs.skip === 'mine' ? '내 훈련' : 'AI 훈련'}</small>
+          </button>
       )}
       {restAdvice && (
         <button className="btn rest-today" onClick={() => act('restDay')} title="정해 둔 훈련 메뉴는 그대로 두고 오늘 하루만 쉽니다">오늘은 휴식</button>

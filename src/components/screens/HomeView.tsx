@@ -168,7 +168,7 @@ function NextMatchPanel({ S, act, d, team }: { S: PlayingState; act: Act; d: Tod
             올해 경기를 모두 마쳤습니다. 졸업식까지 <b>{d.daysToGraduation}일</b> 남았고, 그날 3학년이 졸업하고 신입생이 들어옵니다. {c.retired ? '은퇴한 3학년은 훈련에서 빠지고, 1·2학년이 내년의 팀을 준비합니다.' : '남은 훈련은 내년의 팀을 위한 것입니다.'}
           </span>
           <button className="btn small" onClick={() => act('recruit')}>영입 목표 확인</button>
-          <button className="btn small primary" onClick={() => act('auto')} title="AI 코치가 학년이 끝나는 날까지 훈련을 맡습니다. 감독이 결정할 일이 생기면 멈춥니다">졸업식까지 진행</button>
+          <button className="btn small primary" onClick={() => act('auto')} title={`학년이 끝나는 날까지 ${S.prefs.skip === 'mine' ? '정해 둔 훈련으로' : 'AI 코치가 훈련을 맡아'} 넘어갑니다. 감독이 결정할 일이 생기면 멈춥니다. 방식은 훈련 화면에서 바꿉니다`}>졸업식까지 진행</button>
         </div>
       )}
       {prep && (

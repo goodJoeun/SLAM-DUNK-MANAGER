@@ -17,7 +17,7 @@ import { callsOf, recording, replay } from '@/game/match/replay';
 import type { Call } from '@/game/match/replay';
 import { BREAK_MS, DEFAULT_PREFS, FEED_LIMIT, SPEEDS, TIRED_LEVELS, addNote, advanceMatch, beginPossession, logChange, newMatch, periodLabel, reveal } from './live';
 import { DEFENSE, DEFENSE_ROLE, FOCUS, OFFENSE_ROLE, PACE } from '@/components/shared/ui';
-import type { ActiveMatch, AlertKey, FeedMode, MatchPrefs, SpeedKey } from './live';
+import type { ActiveMatch, AlertKey, FeedMode, MatchPrefs, SkipMode, SpeedKey } from './live';
 import { recruitMessage, buildMessages, mergeTraining, quiet, supersedes, teamNames, trainingDigest, welcomeMessage } from './inbox';
 import type { Message, MessageDraft } from './inbox';
 
@@ -187,6 +187,7 @@ function loadPrefs(): MatchPrefs {
   const saved = readJson<Partial<MatchPrefs>>(PREFS_KEY, {});
   const prefs = { ...DEFAULT_PREFS, ...saved, alerts: { ...DEFAULT_PREFS.alerts, ...saved.alerts } };
   if (!TIRED_LEVELS.includes(prefs.tiredAt)) prefs.tiredAt = DEFAULT_PREFS.tiredAt;
+  if (prefs.skip !== 'mine' && prefs.skip !== 'ai') prefs.skip = DEFAULT_PREFS.skip;
   return prefs;
 }
 
@@ -264,6 +265,12 @@ function advance(S: GameState, decision: DayDecision = {}): { fresh: Message[]; 
   openYearEnd(S, fresh);
   return { fresh, report };
 }
+
+// 이 컨디션 아래에서 훈련을 이어 가려 하면 휴식을 권한다 (상단 버튼). 감독의 훈련으로 여러 날을 넘길 때는 이 선 아래인 날에 쉰다
+export const REST_ADVICE = { low: 60, beforeMatch: 75 };
+// 내일이 경기인데 컨디션이 낮거나, 그냥 컨디션이 낮으면 쉬는 편이 낫다
+export const restAdvised = (cond: number, daysToNextMatch: number | null | undefined) =>
+  cond < REST_ADVICE.low || (daysToNextMatch === 1 && cond < REST_ADVICE.beforeMatch);
 
 // 뛸 수 있는 선수들의 평균 컨디션
 function teamCondition(S: GameState) {
@@ -545,9 +552,17 @@ const actions = {
     if (d.userMatch) startCommand(S);
     else trainDay(S);
   },
-  auto({ S }: Ctx) {
+  // 다음 경기일(올해 경기가 끝났으면 졸업식)까지 한 번에 넘긴다.
+  //   mode 'ai'   AI 코치가 그날그날 훈련을 정한다
+  //   mode 'mine' 감독이 정해 둔 메뉴·강도로 훈련한다. 팀 컨디션이 휴식 권장선 아래인 날은 쉰다
+  // 고른 방식은 상단 "다음 경기까지" 버튼이 기억한다. 방식을 주지 않으면 기억해 둔 방식으로 넘긴다
+  auto({ S }: Ctx, mode?: SkipMode) {
     const career = careerOf(S);
     if (blockedByEvent(S)) return;
+    if (mode && S.prefs.skip !== mode) { S.prefs.skip = mode; writeJson(PREFS_KEY, S.prefs); }
+    const mine = (mode ?? S.prefs.skip) === 'mine';
+    const plan = S.program === 'scout' ? S.resumeProgram : S.program; // 분석할 수 없는 날에 할 훈련
+    let rested = 0;
     const growth: GrowthEvent[] = [];
     const injuries: InjuryEvent[] = [];
     const condBefore = teamCondition(S);
@@ -559,8 +574,15 @@ const actions = {
     while (!career.finished && !today(career)?.userMatch && today(career)?.type !== 'graduation') {
       const names = teamNames(career);
       // 상대 분석을 하기로 해 뒀으면 분석할 수 있는 날은 AI 코치도 그 계획을 따른다
-      const scout = S.program === 'scout' && today(career)?.prep?.canScout;
-      const report = playDay(career, scout ? { program: 'scout' } : {});
+      const d = today(career);
+      const scout = S.program === 'scout' && d?.prep?.canScout;
+      let decision: DayDecision = scout ? { program: 'scout' } : {};
+      if (mine && !scout && d?.userTrains) {
+        const tired = plan !== 'rest' && restAdvised(teamCondition(S), d.daysToNextMatch);
+        if (tired) rested++;
+        decision = tired ? { program: 'rest' } : { program: plan, intensity: S.intensity };
+      }
+      const report = playDay(career, decision);
       if (!report) break;
       days++;
       last = report;
@@ -571,8 +593,11 @@ const actions = {
       if (report.yearEnd) { ended = true; break; }
       if (career.event) { S.screen = 'home'; break; } // 감독이 결정할 일이 생기면 거기서 멈춘다
     }
-    if (last) deliver(S, [trainingDigest(last, days, growth)]);
-    if (last && !ended) noteDay(S, { title: `${days}일 진행 · AI 코치가 훈련을 맡았습니다`, condBefore, growth, injuries, scout: last.scout });
+    const how = !mine ? 'AI 코치가 훈련을 맡았습니다'
+      : plan === 'rest' ? '휴식'
+        : `${PROGRAMS[plan].label} 훈련 · ${INTENSITY[S.intensity].label}${rested ? ` (${rested}일은 지쳐서 휴식)` : ''}`;
+    if (last) deliver(S, [trainingDigest(last, days, growth, mine ? how : null)]);
+    if (last && !ended) noteDay(S, { title: `${days}일 진행 · ${how}`, condBefore, growth, injuries, scout: last.scout });
     resumeAfterScouting(S);
     save(S);
   },

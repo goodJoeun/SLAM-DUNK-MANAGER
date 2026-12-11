@@ -50,12 +50,16 @@ export interface MatchPrefs {
   alerts: Record<AlertKey, boolean>;
   tiredAt: number;
   feed: FeedMode;
+  skip: SkipMode; // 상단의 "다음 경기까지"가 어떻게 훈련하며 넘어가는가 (훈련 화면에서 마지막으로 고른 방식)
 }
+// mine: 감독이 정해 둔 메뉴·강도로 / ai: AI 코치에게 맡겨서
+export type SkipMode = 'mine' | 'ai';
 export const DEFAULT_PREFS: MatchPrefs = {
   speed: 'normal',
   alerts: { period: true, foul: true, tired: true, run: true, clutch: true },
   tiredAt: 40,
   feed: 'key',
+  skip: 'ai',
 };
 
 export type NoteTone = 'info' | 'warn' | 'bad' | 'good';

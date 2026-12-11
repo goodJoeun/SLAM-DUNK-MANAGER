@@ -6,6 +6,8 @@
 //   casual  훈련을 직접 짜고(지치면 휴식), 공식전마다 코치 조언(분석 없이)대로 전술을 바꾸고, 유망주 2명을 고른다
 //   skilled casual + 공식전 전 훈련일을 상대 분석에 쓰고, 분석을 반영한 조언대로 전술을 정한다
 //   expert  skilled + 같은 메뉴를 나흘씩 묶어 하고(집중 훈련), 컨디션이 좋으면 강하게 훈련하고, 선수마다 가장 약한 분야를 개인 훈련으로 지정한다
+//   planned casual과 같되 날마다 훈련을 고르지 않는다: 경기가 끝날 때마다 메뉴 하나를 정하고 "이 메뉴로 다음 경기까지" 넘긴다
+//           (화면의 그 버튼처럼 팀 컨디션이 60 아래인 날, 경기 전날은 75 아래인 날 쉰다)
 // casual·skilled는 해마다 코치도 영입한다: 빈 자리를 별이 많은 후보로 채우고, 더 나은 후보가 있으면 가장 약한 코치와 바꾸고, 코치가 있는 메뉴를 더 자주 훈련한다.
 //   COACH=0 이면 코치를 영입하지 않는다 (부임 때 있던 코치만).
 //   OFF=tactics,coach,recruit,train 원인 가르기: 감독이 하는 일 가운데 적은 것을 하지 않는다 (train은 훈련을 AI 코치에게 맡긴다)
@@ -21,7 +23,7 @@ import type { Career, ProgramKey } from '../../src/game/types.ts';
 
 const OFF = new Set((process.env.OFF ?? '').split(',').filter(Boolean));
 if (OFF.has('coach')) process.env.COACH = '0';
-type Level = 'idle' | 'casual' | 'skilled' | 'expert';
+type Level = 'idle' | 'casual' | 'skilled' | 'expert' | 'planned';
 const LEVELS: Level[] = (process.env.LEVELS?.split(',') as Level[] | undefined) ?? ['idle', 'casual', 'skilled', 'expert'];
 const TEAM_MENU = ['shooting', 'inside', 'ballwork', 'defense', 'tactics'] as ProgramKey[];
 interface YearRow { goal: number; times: number; grade: number; best: string; trust: number; ovr: number; prestige: number; w: number; l: number; ow: number; ol: number; national: number; titles: number; finishes: string[] }
@@ -36,6 +38,7 @@ function campaign(pref: string, index: number, seed: number, level: Level): Row 
   const menu = (Object.keys(PROGRAMS) as ProgramKey[]).filter((k) => k !== 'rest' && k !== 'scout');
   let turn = 0;
   let cycle: ProgramKey[] = menu;
+  let plan: ProgramKey | null = null; // planned: 이번 경기까지 이어 할 메뉴
   let cur: YearRow | null = null;
   while (!s.finished) {
     const day = today(s)!;
@@ -75,6 +78,12 @@ function campaign(pref: string, index: number, seed: number, level: Level): Row 
         const scouts = level === 'skilled' || level === 'expert';
         const hard = level === 'expert' && cond >= 85 && (day.daysToNextMatch ?? 9) > 2;
         if (scouts && day.prep?.canScout) decision = { events: false, program: 'scout' };
+        else if (level === 'planned') {
+          plan ??= cycle[turn++ % cycle.length];
+          // src/state/useGame.ts restAdvised 와 같은 기준
+          const tired = cond < 60 || (day.daysToNextMatch === 1 && cond < 75);
+          decision = { events: false, program: tired ? 'rest' : plan, intensity: 'normal' };
+        }
         else if (cond < 55) decision = { events: false, program: 'rest' };
         else if (day.daysToNextMatch === 1) decision = cond < 85 ? { events: false, program: 'rest' } : { events: false, program: cycle[turn++ % cycle.length], intensity: 'light' };
         else decision = { events: false, program: cycle[turn++ % cycle.length], intensity: hard ? 'hard' : 'normal' };
@@ -86,6 +95,7 @@ function campaign(pref: string, index: number, seed: number, level: Level): Row 
         me(s).tactics = { ...me(s).tactics, focus: tip.focus, defense: tip.defense, pace: tip.pace };
       }
     }
+    if (day.userMatch) plan = null; // 경기를 치르면 다음 구간의 메뉴를 새로 정한다
     const r = playDay(s, decision)!;
     if (day.userMatch && r.userBox) {
       const mine = r.userBox.find((t) => t.id === s.userTeamId)!;

@@ -19,7 +19,7 @@ const STEPS = (team: string, years: number, origin: number): Step[] => [
   { target: '[data-tour="date"]', title: '오늘 날짜', body: '몇 년차 며칠째인지, 지금이 어떤 시기(훈련 기간·대회 기간)인지 보여 줍니다.' },
   { target: '[data-tour="next"]', title: '다음 경기', body: '다음 경기까지 며칠 남았는지 알려 줍니다. 경기 날에는 상대 학교 이름이 나옵니다.', optional: true },
   { target: '[data-tour="continue"]', title: '계속 — 하루 보내기', body: '정해 둔 훈련을 하고 다음 날로 넘어갑니다. 경기 날이면 "경기 준비"로, 결정할 일이 있으면 "결정 필요"로 바뀝니다. 단축키는 스페이스입니다.' },
-  { target: '[data-tour="auto"]', title: '다음 경기까지', body: 'AI 코치에게 훈련을 맡기고 다음 경기일까지 한 번에 넘어갑니다. 바쁠 때 쓰세요. AI 코치는 무리하지 않아 강하게 훈련하지 않고 메뉴도 날마다 바꾸므로, 직접 짜는 것보다 덜 큽니다.', optional: true },
+  { target: '[data-tour="auto"]', title: '다음 경기까지', body: '다음 경기일까지 한 번에 넘어갑니다. 훈련 화면에서 "이 메뉴로"를 고르면 정해 둔 훈련을 이어 하고(지친 날은 쉽니다), "AI 코치에게"를 고르면 AI 코치가 맡습니다. AI 코치는 무리하지 않아 강하게 훈련하지 않고 메뉴도 날마다 바꾸므로 덜 큽니다. 이 버튼은 마지막으로 고른 방식을 따릅니다.', optional: true },
   { target: '[data-tour="inbox"]', title: '받은 소식', body: '코치 보고, 경기 결과, 선수 소식이 쌓입니다. 읽지 않은 소식은 숫자로 표시됩니다.' },
   { target: '[data-tour="squad"]', title: '선수단', body: '선수들의 능력치·컨디션·성격을 확인합니다. 이름을 누르면 선수 카드가 열립니다.' },
   { target: '[data-tour="tactics"]', title: '전술', body: '선발 다섯 명과 공격·수비 방식을 정합니다. 처음에는 코치 추천을 그대로 써도 됩니다.' },

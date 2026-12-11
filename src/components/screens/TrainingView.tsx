@@ -9,6 +9,7 @@ import { PREPARATION } from '@/game/career/season';
 import type { IntensityKey, PrepInfo, ProgramKey } from '@/game/types';
 import { CondBar, Icon, PageTitle, Panel, PosBadge, Seg, Select, mean, usePhone, userTeam } from '@/components/shared/ui';
 import type { ViewProps } from '@/components/shared/ui';
+import { REST_ADVICE } from '@/state/useGame';
 
 const PROGRAM_KEYS = (Object.keys(PROGRAMS) as ProgramKey[]).filter((k) => k !== 'scout'); // 상대 분석은 따로 보여 준다
 const INTENSITY_KEYS = Object.keys(INTENSITY) as IntensityKey[];
@@ -120,6 +121,7 @@ export default function TrainingView({ S, act }: ViewProps) {
   // 오늘 이 메뉴로 훈련했을 때의 소모와, 밤사이 회복까지 더한 내일 아침 컨디션
   const outlook = trainingOutlook(team, S.program, S.intensity, { camp: d?.camp, coach, skip: c.retired ? isRetired : undefined });
   const change = Math.round(outlook.change);
+  const until = d?.daysToNextMatch == null ? '졸업식' : '다음 경기';
 
   if (phone && pane === 'staff') {
     return (
@@ -174,7 +176,8 @@ export default function TrainingView({ S, act }: ViewProps) {
             </Panel>
           )}
           {!phone && <StaffPanel career={S.career} act={act} />}
-          {!phone && <Panel title="오늘 진행">
+          {/* 휴대폰에서도 보인다: 내일 아침 컨디션 예상과, 이 메뉴로 여러 날을 넘기는 버튼 */}
+          <Panel title="오늘 진행">
             <div className="kv">
               <div><small>팀 컨디션</small><b>{cond}</b><CondBar value={cond} wide /></div>
               {/* 훈련으로 줄어드는 양과, 자고 일어난 뒤의 컨디션을 나눠 적는다 (밤사이 조금 회복하므로 둘은 다르다) */}
@@ -186,12 +189,23 @@ export default function TrainingView({ S, act }: ViewProps) {
               : matchDay
               ? <p className="hint">오늘은 경기일입니다. 경기를 마친 뒤 다시 훈련할 수 있습니다.</p>
               : (
-                <div className="row">
-                  <button className="btn primary" onClick={() => act('train')}>이 메뉴로 하루 진행</button>
-                  <button className="btn" onClick={() => act('auto')} title="AI 코치는 그날그날 메뉴를 바꾸고 강하게는 훈련하지 않습니다">{d?.daysToNextMatch == null ? '졸업식까지' : '다음 경기까지'} AI 코치에게 맡기기</button>
-                </div>
+                <>
+                  <div className="row">
+                    <button className="btn primary" onClick={() => act('train')}>이 메뉴로 하루 진행</button>
+                    <button className={`btn ${S.prefs.skip === 'mine' ? 'on' : ''}`} onClick={() => act('auto', 'mine')}
+                      title={`이 메뉴·강도로 ${until}까지 넘어갑니다. 팀 컨디션이 ${REST_ADVICE.low} 아래인 날(경기 전날은 ${REST_ADVICE.beforeMatch} 아래)은 쉽니다`}>
+                      이 메뉴로 {until}까지
+                    </button>
+                    <button className={`btn ghost ${S.prefs.skip === 'ai' ? 'on' : ''}`} onClick={() => act('auto', 'ai')} title="AI 코치는 그날그날 메뉴를 바꾸고 강하게는 훈련하지 않습니다">{until}까지 AI 코치에게</button>
+                  </div>
+                  <p className="hint">
+                    여러 날을 넘길 때 <b>이 메뉴로</b>는 지금 고른 메뉴·강도를 이어 하고, 팀 컨디션이 {REST_ADVICE.low} 아래인 날(경기 전날은 {REST_ADVICE.beforeMatch} 아래)은 쉽니다.
+                    {' '}<b>AI 코치에게</b> 맡기면 덜 큽니다. 위쪽 "다음 경기까지" 버튼은 마지막으로 고른 방식을 따릅니다.
+                    {S.program !== 'rest' && S.program !== 'scout' && (d?.daysToNextMatch ?? 0) > 6 && ` 다음 경기까지 ${d!.daysToNextMatch}일이라, 같은 메뉴를 7일째까지 하면 집중 효과가 사라집니다. 나흘쯤 뒤에 메뉴를 바꿔 다시 넘기면 더 큽니다.`}
+                  </p>
+                </>
               )}
-          </Panel>}
+          </Panel>
         </div>
 
         {!phone && <Panel title="선수별 상태 · 개인 훈련" flush>
