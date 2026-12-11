@@ -145,7 +145,7 @@ export default function TitleView({ S, act }: { S: GameState; act: Act }) {
                   <button className="btn ghost small" onClick={() => setPast(false)}>닫기</button>
                 </div>
                 {rankHistory(S.history).map((r, i) => <HistoryCard key={r.id} r={r} rank={i + 1} />)}
-                <p className="slot-hint"><b>끝난 커리어</b>임기를 마치거나 경질되면 여기에 남습니다. 세이브 칸을 지우거나 새로 시작해도 지워지지 않습니다. 순위는 전국 우승 → 전국 진출 → 현 예선 1위 순입니다.</p>
+                <p className="slot-hint"><b>끝난 커리어</b>임기를 마치면 여기에 남습니다. 세이브 칸을 지우거나 새로 시작해도 지워지지 않습니다. 순위는 전국 우승 → 전국 진출 → 현 예선 1위 순입니다.</p>
               </div>
             </div>
           )}

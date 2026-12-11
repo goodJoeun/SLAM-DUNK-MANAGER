@@ -435,8 +435,8 @@ export interface Career {
   lastEventKey?: EventKey;
   alumni?: Alumnus[]; // 졸업생 명부 (이 기능 전의 저장에는 그때까지의 졸업생이 없다)
   rivals?: Record<string, Rivalry>; // 학교별 우리와의 맞대결 전적 (이 기능 전의 경기는 없다)
-  warning?: number; // 교장의 최후통첩을 받은 해 (연차): 이해 목표를 이루지 못하면 경질 (season.ts TRUST)
-  fired?: number; // 경질된 해 (연차). 있으면 임기가 그해에 끝났다
+  warning?: number; // 예전 저장에만 있다 (최후통첩을 받은 해). 지금은 경질이 없어 쓰지 않는다
+  fired?: number; // 예전 저장에만 있다: 경질된 해 (연차). 있으면 임기가 그해에 끝났다
   awards?: Award[]; // 역대 대회 시상 (이 기능 전의 대회에는 없다)
   meetings?: Meeting1on1[]; // 감독과 선수의 면담 (최근 것만, people.ts MEET)
   promises?: CoachPromise[]; // 사건에서 감독이 한 약속 (people.ts PROMISE)
@@ -526,8 +526,8 @@ export interface YearReview {
   verdict: string;
   prestigeBonus: number; // 평가에 따른 학교 수준 추가 변화
   trust: number; // 평가 뒤의 신임
-  warning?: boolean; // 신임이 바닥에 가까워 교장이 최후통첩을 했다 (내년 목표를 못 이루면 경질)
-  fired?: boolean; // 경질: 임기가 여기서 끝난다
+  warning?: boolean; // 신임이 낮다 (season.ts TRUST.warn 아래): 신입생 영입이 어려워진다
+  fired?: boolean; // 예전 저장에만 있다: 경질로 임기가 끝났다
 }
 
 // 다음 공식전 상대와 준비 상황

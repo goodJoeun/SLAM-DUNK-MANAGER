@@ -464,9 +464,7 @@ export default function HomeView({ S, act }: ViewProps) {
               {goal.achieved ? <span className="good">달성 ({goal.bestLabel})</span> : goal.bestLabel ? `아직 미달${goal.times > 1 ? ` (${goal.hits}/${goal.times}번)` : ''} · 올해 최고 성적: ${goal.bestLabel}` : '아직 끝난 대회가 없습니다'}
               {' · '}교장의 신임 {goal.trust}
             </span>
-            {goal.ultimatum
-              ? <><br /><span className="bad"><b>최후통첩</b> · 올해 목표를 이루지 못하면 연말에 경질됩니다.</span></>
-              : goal.trust < TRUST.warn && c.year < campaignYears(c) && <><br /><span className="bad">신임이 낮습니다. 연말 평가 뒤에도 {TRUST.warn} 아래면 최후통첩을 받습니다.</span></>}
+            {goal.trust < TRUST.warn && c.year < campaignYears(c) && <><br /><span className="bad">신임이 낮습니다. 학교의 지원이 줄어 신입생을 데려오기 어려워집니다. 목표를 이루면 신임이 오릅니다.</span></>}
           </div>
           {c.year < campaignYears(c) && (
             <button type="button" className="notice notice-btn" style={{ marginTop: 8 }} onClick={() => act('recruit')}>

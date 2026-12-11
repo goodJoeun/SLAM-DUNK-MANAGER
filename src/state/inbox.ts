@@ -322,7 +322,6 @@ export function buildMessages(
         body: [
           `새 학년의 목표는 "${seasonGoal(career).label}"입니다. 지금 선수단의 전력과 학교 수준(${career.teams[me].prestige})을 현 내 다른 학교와 견주어 정했습니다.`,
           `인터하이, 국민체육대회, 윈터컵 중 ${seasonGoal(career).times > 1 ? '두 번 이상' : '한 번이라도'} 이 성적에 닿으면 됩니다. 연말에 달성 여부로 학교의 지원과 신임이 달라집니다.`,
-          ...(seasonGoal(career).ultimatum ? [`최후통첩입니다. 신임이 ${career.trust}까지 떨어졌습니다. 올해 목표를 이루지 못하면 연말에 감독직에서 물러나야 합니다.`] : []),
         ],
       });
     }
