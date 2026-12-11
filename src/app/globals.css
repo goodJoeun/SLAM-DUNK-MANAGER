@@ -247,6 +247,8 @@ table.data { width: 100%; border-collapse: collapse; font-size: 13px; font-varia
 .data tbody tr:hover td { background: var(--panel-2); }
 .data tr.click { cursor: pointer; }
 .data tr.me td { background: color-mix(in srgb, var(--club) 14%, transparent); font-weight: 700; }
+/* 진출선: 이 줄까지 다음 단계로 간다 */
+.data tr.cut td { border-bottom: 2px dashed color-mix(in srgb, var(--gold) 70%, transparent); }
 .data tr.sep td { border-top: 2px solid var(--line); }
 .data tr.dim td { color: var(--faint); }
 .data td.name { font-weight: 600; }

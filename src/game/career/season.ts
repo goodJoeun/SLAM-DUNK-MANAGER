@@ -23,7 +23,8 @@ import {
   createSchool, setLineup, recruitClass, pickTactics, teamOverall, newPlayer, SCHOOL, starRecruitChance, recruitLevel, recruitOvr,
   trainTeam, applyMatch, overnight, aiTraining,
 } from '../team/school.ts';
-import { bracketOrder, roundRobin, standings, roundName, BYE } from './competition.ts';
+import { bracketOrder, leagueOutlook, roundRobin, standings, roundName, BYE } from './competition.ts';
+import type { Outlook } from './competition.ts';
 import { DATASETS, SUCCESSION, buildSchool, enrollOriginals, seasonPart } from '../team/dataset.ts';
 import { keyMoments, playerRating } from '../match/review.ts';
 import { aiStaffEffects, hireBlock, makeCandidates, staffEffects, starterStaff } from '../coach/staff.ts';
@@ -33,7 +34,7 @@ import type { Rng } from '../rng.ts';
 import type { Game } from '../match/engine.ts';
 import type {
   BoardRow, BoxTeam, CalendarDay, Career, Competition, CompetitionKey, CompetitionResult, DatasetKey, DayReport, DayType, Format, Group,
-  Farewell, FarewellLine, GameLine, IntensityKey, Leader, LeaderKey, Match, NameStyle, Player, PrepInfo, DrawInfo, ProgramKey, Round, SeasonStat, Team, Today, TrainingChoice, UserMatchInfo, Prospect, YearReview, YearSummary,
+  Farewell, FarewellLine, GameLine, IntensityKey, Leader, LeaderKey, Match, NameStyle, Player, PrepInfo, DrawInfo, ProgramKey, Round, SeasonStat, Stage, Team, Today, TrainingChoice, UserMatchInfo, Prospect, YearReview, YearSummary,
 } from '../types.ts';
 
 // 직접 지휘하는 경기 (prepareUserMatch의 결과)
@@ -807,6 +808,47 @@ function officialPairingRaw(state: Career): { home: string; away: string; offici
     return { home: c.bracket[j], away: c.bracket[j + 1], official: true, label: `${stageLabel(c)} ${roundName(c.bracket.length)}` };
   }
   return null;
+}
+
+// ---------- 진출 조건과 경우의 수 ----------
+const STAGE_NAME: Partial<Record<Stage, string>> = { finalLeague: '결승 리그', playoff: '플레이오프', knockout: '토너먼트', national: '전국 대회' };
+const TIEBREAK = '승수가 같으면 득실차, 다득점 순';
+
+// 지금 대회 단계에서 다음 단계로 가는 규칙 (대회 화면에 적는다)
+export function stageRule(c: Competition): string | null {
+  if (c.stage === 'group') return `각 조 1위만 ${STAGE_NAME[c.format[c.formatIndex + 1]]}에 오릅니다 (${TIEBREAK})`;
+  if (c.stage === 'finalLeague') return `결승 리그 상위 ${c.qualifiers}곳이 전국 대회에 나갑니다 (${TIEBREAK})`;
+  if (c.stage === 'knockout' || c.stage === 'playoff') return `지면 탈락하는 토너먼트입니다. ${c.qualifiers > 1 ? '결승에 오른 두 학교가' : '우승한 학교만'} 전국 대회에 나갑니다`;
+  if (c.stage === 'national') return '지면 탈락하는 토너먼트입니다';
+  return null;
+}
+
+// 리그 단계(조별·결승 리그)에서 우리 학교의 진출 경우의 수. 리그 단계가 아니거나, 우리가 없거나, 남은 경기가 없으면 null
+export function userOutlook(state: Career): (Outlook & { next: string }) | null {
+  const c = state.comp;
+  const me = state.userTeamId;
+  if (c?.stage === 'group') {
+    const g = c.groups?.find((x) => x.ids.includes(me));
+    const o = g && leagueOutlook(g.ids, g.matches, g.schedule.slice(c.groupPlayed), me, 1);
+    return o ? { ...o, next: STAGE_NAME[c.format[c.formatIndex + 1]] ?? '다음 단계' } : null;
+  }
+  if (c?.stage === 'finalLeague' && c.league) {
+    const o = leagueOutlook(c.league.ids, c.league.matches, c.league.schedule.slice(c.league.played), me, c.qualifiers);
+    return o ? { ...o, next: '전국 대회' } : null;
+  }
+  return null;
+}
+
+// 경우의 수를 한 줄로. today: 오늘이 그 경기 날이다 ("오늘 이기면")
+export function outlookText(o: Outlook & { next: string }, today = false) {
+  if (o.status === 'in') return `${o.next} 진출 확정`;
+  if (o.status === 'out') return `탈락 확정 · ${o.next}에는 오르지 못합니다 (남은 경기는 순위 싸움)`;
+  const when = today ? '오늘' : '다음 경기에서';
+  const win = o.winNext === 'in' ? `${when} 이기면 ${o.next} 진출 확정`
+    : o.winAll === 'in' ? `남은 ${o.left}경기를 다 이기면 자력 진출`
+    : `${o.left > 1 ? '다 이겨도' : '이겨도'} 다른 경기 결과나 득실차에 달려 있습니다`;
+  const lose = o.loseNext === 'out' ? `${when} 지면 탈락` : '지더라도 다른 경기 결과에 따라 기회가 남습니다';
+  return `${win} · ${lose}`;
 }
 
 // 내 팀이 이번 라운드를 부전승으로 쉬는지

@@ -3,7 +3,7 @@ import { PROGRAMS, INTENSITY, teamOverall } from '@/game/team/school';
 import type { Career, Team, Today } from '@/game/types';
 import type { Act, PlayingState } from '@/state/useGame';
 import { overall } from '@/game/match/engine';
-import { StandingsTable } from './CompView';
+import { OutlookNotice, StandingsTable } from './CompView';
 import { EventPeople } from '@/components/layout/EventModal';
 import {
   Attr, CalendarStrip, CondBar, Crest, DEFENSE, FOCUS, FormPills, Icon, PageTitle, Panel, PosBadge, ResultList, SchoolName, clubColor, mean, teamName, usePhone, userTeam,
@@ -209,8 +209,9 @@ function CompetitionPanel({ c, act }: { c: Career; act: Act }) {
   return (
     <Panel title={comp.name} className="h-comp" action={<span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}><span className="pill club">{STAGE_SHORT[comp.stage]}</span><button className="btn ghost small" onClick={() => act('screen', 'comp')}>대회 보기</button></span>}>
       {comp.finish[me] && <div className="notice">우리 학교: {comp.finish[me]}</div>}
-      {showGroup && <StandingsTable career={c} title={group.name} ids={group.ids} matches={group.matches} onPick={(id) => act('school', id)} />}
-      {showLeague && <StandingsTable career={c} title="결승 리그" ids={comp.league!.ids} matches={comp.league!.matches} onPick={(id) => act('school', id)} />}
+      {showGroup && <StandingsTable career={c} title={group.name} ids={group.ids} matches={group.matches} onPick={(id) => act('school', id)} cut={1} />}
+      {showLeague && <StandingsTable career={c} title="결승 리그" ids={comp.league!.ids} matches={comp.league!.matches} onPick={(id) => act('school', id)} cut={comp.qualifiers} />}
+      {!comp.finish[me] && <OutlookNotice career={c} today={!!today(c)?.userMatch?.official} />}
       {!showGroup && !showLeague && comp.bracket.length > 1 && (
         <p>남은 학교 <b>{comp.bracket.filter(Boolean).length}</b>곳 · {comp.bracket.includes(me) ? <span className="good">{userHasBye(c) ? '우리 학교 부전승 (이번 라운드는 쉽니다)' : '우리 학교 생존'}</span> : <span className="muted">우리 학교 탈락</span>}</p>
       )}
