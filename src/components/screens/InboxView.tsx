@@ -48,6 +48,16 @@ function MessageBody({ m, career, act }: { m: Message; career: Career; act: Act 
       return m.round ? <ResultList lines={m.round.matches} /> : null;
     case 'competition': {
       const c = m.competition;
+      if (!c && m.awards) {
+        return (
+          <>
+            <p>{m.summary}</p>
+            <p className="hint">한 해 공식전 기록으로 {career.prefecture} 선수 가운데 뽑았습니다. 상을 받은 우리 선수는 사기가 오르고, 수상 기록은 선수 카드와 졸업생 명부에 남습니다.</p>
+            <AwardList awards={m.awards} mine={career.userTeamId} />
+            <p className="msg-go"><button className="btn small" onClick={() => act('screen', 'records')}>역대 시상 기록 보기</button></p>
+          </>
+        );
+      }
       return c ? (
         <>
           <div className="kv">

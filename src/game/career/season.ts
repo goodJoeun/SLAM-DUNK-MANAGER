@@ -18,7 +18,7 @@
 //   인자를 생략하면 AI가 대신 결정한다: playDay(state)
 
 import { makeRng } from '../rng.ts';
-import { createGame, overall, simulateGame } from '../match/engine.ts';
+import { composites, createGame, overall, simulateGame } from '../match/engine.ts';
 import {
   createSchool, setLineup, recruitClass, pickTactics, teamOverall, newPlayer, SCHOOL, starRecruitChance, recruitLevel, recruitOvr,
   trainTeam, applyMatch, overnight, aiTraining, opponentLearning,
@@ -364,6 +364,7 @@ function startSeason(state: Career) {
   state.comp = null; // 진행 중인 대회
   state.stats = {}; // 선수별 공식전 누적 기록 (한 해)
   state.yearPoints = {}; // 학교별 올해 대회 성적 점수
+  state.yearStart = Object.fromEntries(state.regionIds.flatMap((id) => state.teams[id].players.map((p) => [p.id, overall(p)]))); // 연말 기량발전상의 기준
 
   const rivals = state.regionIds.filter((id) => id !== state.userTeamId);
   state.calendar = [];
@@ -803,11 +804,24 @@ function finishCompetition(state: Career) {
 // ---------- 대회 시상 ----------
 // 우리 현 선수 가운데, 이번 대회에서 minShare(가장 많이 뛴 선수의 경기 수 대비) 이상 뛴 선수만 받는다.
 // MVP는 현 예선 우승 학교에서, 베스트 5는 활약(경기당 기록)에 팀 성적을 조금 더해 고른다. 기록왕은 경기당 기록 1위
-export const AWARD = { minShare: 0.4, minGames: 2, tierBonus: 0.06, morale: 5 };
-export const AWARD_LABEL: Record<AwardKind, string> = { mvp: 'MVP', best5: '베스트 5', pts: '득점왕', reb: '리바운드왕', ast: '어시스트왕' };
+export const AWARD = { minShare: 0.4, minGames: 2, tierBonus: 0.06, morale: 5, defenseSkill: 0.25, yearGames: 4, yearTierBonus: 0.05 };
+export const AWARD_LABEL: Record<AwardKind, string> = { mvp: 'MVP', best5: '베스트 5', pts: '득점왕', reb: '리바운드왕', ast: '어시스트왕', dpoy: '수비상', mip: '기량발전상', rookie: '신인상' };
 export const awardText = (a: Pick<Award, 'year' | 'comp' | 'kind'>) => `${a.year}년차 ${a.comp} ${AWARD_LABEL[a.kind]}`;
+export const YEAR_AWARDS = '연말 시상식';
+// 큰 상은 눈에 띄게 한다 (MVP·수비상·기량발전상·신인상)
+export const majorAward = (k: AwardKind) => k === 'mvp' || k === 'dpoy' || k === 'mip' || k === 'rookie';
 // 경기당 활약 점수 (득점·리바운드·어시스트·스틸·블록에서 놓친 슛을 뺀다)
 const impact = (s: SeasonStat) => (s.pts + 1.2 * s.reb + 1.5 * s.ast + 2 * s.stl + 2 * s.blk - 0.7 * (s.fga - s.fgm)) / s.gp;
+// 수비상 점수: 기록에 남는 수비(스틸·블록·리바운드)에, 기록에 잘 안 남는 대인·도움 수비 능력을 더한다
+// (스틸·블록만 세면 늘 센터가 받고, 상대 에이스를 묶는 가드는 받지 못한다)
+function defenseScore(state: Career, s: SeasonStat) {
+  const p = state.teams[s.teamId]?.players.find((x) => x.id === s.id);
+  const c = p ? composites(p) : null;
+  const skill = c ? 100 * (Math.max(c.defInterior, c.defPerimeter) * 0.6 + Math.max(c.helpInterior, c.helpPerimeter) * 0.4) : 50;
+  return (3.5 * s.stl + 2 * s.blk + 0.15 * s.reb) / s.gp + AWARD.defenseSkill * skill;
+}
+const perGame = (s: SeasonStat, k: 'pts' | 'reb' | 'ast' | 'stl' | 'blk') => (s[k] / s.gp).toFixed(1);
+const defenseValue = (s: SeasonStat) => `경기당 스틸 ${perGame(s, 'stl')} · 블록 ${perGame(s, 'blk')} · 리바운드 ${perGame(s, 'reb')}`;
 
 function pickAwards(state: Career): Award[] {
   const c = state.comp!;
@@ -831,6 +845,44 @@ function pickAwards(state: Career): Award[] {
     const top = [...pool].sort((a, b) => b[k] / b.gp - a[k] / a.gp)[0];
     if (top) out.push(award(top, k, `경기당 ${per(top, k)}${unit[k]} · ${top.gp}경기`));
   }
+  const dpoy = [...pool].sort((a, b) => defenseScore(state, b) - defenseScore(state, a))[0];
+  if (dpoy) out.push(award(dpoy, 'dpoy', defenseValue(dpoy)));
+  return out;
+}
+
+// ---------- 연말 시상식 ----------
+// 졸업식 날, 한 해 공식전 기록(state.stats)으로 우리 현 선수에게 준다. 올해 가장 많이 뛴 선수의 경기 수 대비 minShare 이상, yearGames경기 이상 뛴 선수만.
+// MVP는 활약에 팀의 올해 대회 성적(yearPoints)을 조금 더해 고른다. 기량발전상은 학년 첫날보다 종합이 가장 많이 오른 선수, 신인상은 1학년 가운데 활약이 가장 큰 선수
+export function pickYearAwards(state: Career): Award[] {
+  const local = Object.values(state.stats ?? {}).filter((s) => state.regionIds.includes(s.teamId) && s.gp > 0 && state.teams[s.teamId]?.players.some((p) => p.id === s.id));
+  if (!local.length) return [];
+  const most = Math.max(...local.map((s) => s.gp));
+  const pool = local.filter((s) => s.gp >= Math.max(AWARD.yearGames, Math.ceil(most * AWARD.minShare)));
+  if (!pool.length) return [];
+  const playerOf = (s: SeasonStat) => state.teams[s.teamId].players.find((p) => p.id === s.id)!;
+  const score = (s: SeasonStat) => impact(s) * (1 + AWARD.yearTierBonus * (state.yearPoints[s.teamId] ?? 0));
+  const award = (s: SeasonStat, kind: AwardKind, value: string): Award => ({
+    year: state.year, key: 'year', comp: YEAR_AWARDS, kind, id: s.id, name: s.name, teamId: s.teamId, team: state.teams[s.teamId]?.name ?? s.team ?? '?', value,
+  });
+  const line = (s: SeasonStat) => `경기당 ${perGame(s, 'pts')}점 ${perGame(s, 'reb')}리바운드 ${perGame(s, 'ast')}어시스트 · ${s.gp}경기`;
+  const out: Award[] = [];
+  const ranked = [...pool].sort((a, b) => score(b) - score(a));
+  const mvp = ranked[0];
+  out.push(award(mvp, 'mvp', line(mvp)));
+  for (const s of ranked.slice(0, 5)) out.push(award(s, 'best5', line(s)));
+  const unit = { pts: '점', reb: '리바운드', ast: '어시스트' } as const;
+  for (const k of ['pts', 'reb', 'ast'] as const) {
+    const top = [...pool].sort((a, b) => b[k] / b.gp - a[k] / a.gp)[0];
+    out.push(award(top, k, `경기당 ${perGame(top, k)}${unit[k]} · ${top.gp}경기`));
+  }
+  const dpoy = [...pool].sort((a, b) => defenseScore(state, b) - defenseScore(state, a))[0];
+  out.push(award(dpoy, 'dpoy', defenseValue(dpoy)));
+  // 기량발전상: 학년 첫날의 종합이 있는 선수만 (그 기능 전의 저장이면 건너뛴다)
+  const start = state.yearStart ?? {};
+  const grown = local.filter((s) => s.gp >= AWARD.minGames && start[s.id] != null).map((s) => ({ s, from: start[s.id], to: overall(playerOf(s)) })).sort((a, b) => b.to - b.from - (a.to - a.from));
+  if (grown[0] && grown[0].to > grown[0].from) out.push(award(grown[0].s, 'mip', `종합 ${grown[0].from} → ${grown[0].to} (+${grown[0].to - grown[0].from}) · ${grown[0].s.gp}경기`));
+  const rookie = local.filter((s) => s.gp >= AWARD.minGames && playerOf(s).year === 1).sort((a, b) => impact(b) * Math.sqrt(b.gp) - impact(a) * Math.sqrt(a.gp))[0];
+  if (rookie) out.push(award(rookie, 'rookie', line(rookie)));
   return out;
 }
 
@@ -879,7 +931,7 @@ export function careerRecord(state: Career): CareerRecord {
     trust: state.trust ?? 50,
     grown: grown && grown.ovr > grown.from!.ovr ? { name: grown.name, from: grown.from!.ovr, to: grown.ovr } : undefined,
     star: star ? { name: star.name, ovr: star.ovr } : undefined,
-    mvps: ours.filter((a) => a.kind === 'mvp').length, awards: ours.length,
+    mvps: ours.filter((a) => a.kind === 'mvp' && a.key !== 'year').length, awards: ours.length,
   };
 }
 
@@ -1385,6 +1437,13 @@ function endYear(state: Career, rng: Rng): YearSummary {
     results: state.results.filter((r) => r.year === state.year),
     graduates: [], recruits: [],
   };
+  // 연말 시상식: 졸업하기 전에 준다 (졸업생 명부에 수상 기록이 함께 남는다)
+  summary.awards = pickYearAwards(state);
+  state.awards = [...(state.awards ?? []), ...summary.awards];
+  for (const id of new Set(summary.awards.filter((a) => a.teamId === state.userTeamId).map((a) => a.id))) {
+    const p = state.teams[state.userTeamId].players.find((x) => x.id === id);
+    if (p) addMorale(p, AWARD.morale);
+  }
   const scouting = summary.final ? { joined: [], missed: [] } : resolveRecruiting(state, rng); // 평가로 신임이 바뀌기 전의 가능성으로 정한다
   summary.review = reviewYear(state, summary.final); // 올해 목표를 이뤘는지
   if (summary.final) {

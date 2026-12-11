@@ -2,7 +2,8 @@ import { POS, PageTitle, Panel, SchoolName, pct } from '@/components/shared/ui';
 import type { ViewProps } from '@/components/shared/ui';
 import { TRAITS } from '@/game/team/people';
 import type { Alumnus, Award, Meeting, Rivalry } from '@/game/types';
-import { AWARD_LABEL } from '@/game/career/season';
+import { AWARD_LABEL, YEAR_AWARDS, majorAward } from '@/game/career/season';
+import { useState } from 'react';
 
 // 한 대회의 시상 목록. 우리 학교 선수는 눈에 띄게 한다 (소식·기록 화면)
 export function AwardList({ awards, mine }: { awards: Award[]; mine: string }) {
@@ -10,7 +11,7 @@ export function AwardList({ awards, mine }: { awards: Award[]; mine: string }) {
     <ul className="lines awards">
       {awards.map((a, i) => (
         <li key={i} className={a.teamId === mine ? 'ours' : ''}>
-          <span className={`pill ${a.kind === 'mvp' ? 'club' : ''}`}>{AWARD_LABEL[a.kind]}</span>
+          <span className={`pill ${majorAward(a.kind) ? 'club' : ''}`}>{AWARD_LABEL[a.kind]}</span>
           <b>{a.name}</b><span className="muted">{a.team}</span>
           <span className="faint">{a.value}</span>
         </li>
@@ -88,6 +89,7 @@ export function AlumniTable({ list }: { list: Alumnus[] }) {
 }
 
 const mvpOf = (awards?: Award[]) => {
+  // 대회 시상만 받는다 (연말 시상식은 시상 기록 패널에)
   const a = awards?.find((x) => x.kind === 'mvp');
   return a ? <>{a.name} <span className="faint">{a.team}</span></> : <span className="faint">-</span>;
 };
@@ -97,6 +99,26 @@ const oursOf = (awards: Award[] | undefined, mine: string) => {
   for (const a of awards ?? []) if (a.teamId === mine) by.set(a.name, [...(by.get(a.name) ?? []), AWARD_LABEL[a.kind]]);
   return by.size ? [...by].map(([n, k]) => `${n} ${k.join('·')}`).join(', ') : <span className="faint">{awards ? '없음' : '-'}</span>;
 };
+
+// 역대 시상 기록: 해마다의 연말 시상식, 그리고 우리 학교 선수가 받은 모든 상
+function AwardHistory({ awards, mine }: { awards: Award[]; mine: string }) {
+  const years = [...new Set(awards.filter((a) => a.key === 'year').map((a) => a.year))].sort((a, b) => b - a);
+  const [year, setYear] = useState<number | 'ours'>(years[0] ?? 'ours');
+  const shown = year === 'ours' ? awards.filter((a) => a.teamId === mine).slice().reverse() : awards.filter((a) => a.key === 'year' && a.year === year);
+  return (
+    <div className="award-history">
+      <div className="row" role="tablist" aria-label="시상 기록 고르기">
+        {years.map((y) => <button key={y} role="tab" aria-selected={year === y} className={`btn small ${year === y ? 'primary' : ''}`} onClick={() => setYear(y)}>{y}년차 {YEAR_AWARDS}</button>)}
+        <button role="tab" aria-selected={year === 'ours'} className={`btn small ${year === 'ours' ? 'primary' : ''}`} onClick={() => setYear('ours')}>우리 학교 수상 전체</button>
+      </div>
+      {shown.length
+        ? year === 'ours'
+          ? <ul className="lines awards">{shown.map((a, i) => <li key={i}><span className={`pill ${majorAward(a.kind) ? 'club' : ''}`}>{AWARD_LABEL[a.kind]}</span><b>{a.name}</b><span className="muted">{a.year}년차 {a.comp}</span><span className="faint">{a.value}</span></li>)}</ul>
+          : <AwardList awards={shown} mine={mine} />
+        : <p className="empty">{year === 'ours' ? '아직 우리 학교 선수가 받은 상이 없습니다.' : '기록이 없습니다.'}</p>}
+    </div>
+  );
+}
 
 export default function RecordsView({ S, act }: ViewProps) {
   const c = S.career;
@@ -122,6 +144,9 @@ export default function RecordsView({ S, act }: ViewProps) {
             </tbody>
           </table></div>
         ) : <p className="empty">올해 공식전 기록이 아직 없습니다.</p>}
+      </Panel>
+      <Panel title="시상 기록" action={<span className="hint">연말 시상식은 졸업식 날 한 해 공식전 기록으로 뽑습니다 · 대회마다의 시상은 아래 역대 대회 성적에</span>}>
+        {c.awards?.length ? <AwardHistory awards={c.awards} mine={c.userTeamId} /> : <p className="empty">아직 시상 기록이 없습니다. 대회가 끝날 때와 졸업식 날 상을 줍니다.</p>}
       </Panel>
       <Panel title="졸업생 명부" flush action={<span className="hint">내 임기 중에 졸업한 선수 · 기록은 내 임기 중 공식전</span>}>
         {c.alumni?.length ? <AlumniTable list={c.alumni} /> : <p className="empty">아직 졸업한 선수가 없습니다. 졸업식 날 3학년의 기록이 여기에 남습니다.</p>}

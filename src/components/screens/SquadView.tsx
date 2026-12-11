@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { PROGRAMS, SCHOOL, teamOverall } from '@/game/team/school';
-import { AWARD_LABEL, RECRUITING, awardText, campaignYears, playerAwards, prospectsOf, recruitChance } from '@/game/career/season';
+import { AWARD_LABEL, RECRUITING, awardText, majorAward, campaignYears, playerAwards, prospectsOf, recruitChance } from '@/game/career/season';
 import { originalsEntering, upcomingOriginals } from '@/game/team/dataset';
 import { overall } from '@/game/match/engine';
 import { CAPTAIN, FAST_GROWTH, MEET, MEETINGS, TRAITS, captainBlock, captainOf, growthBoost, meetBlock, meetingsLeft, moraleLabel, moraleOf, traitOf } from '@/game/team/people';
@@ -243,7 +243,7 @@ function PlayerProfile({ c, player: p, index, act, portraits }: {
           </div>
           {playerAwards(c, p.id).length > 0 && (
             <div className="row" title={playerAwards(c, p.id).map((a) => `${awardText(a)} · ${a.value}`).join('\n')}>
-              {playerAwards(c, p.id).map((a, i) => <span key={i} className={`pill ${a.kind === 'mvp' ? 'club' : ''}`}>{a.year}년차 {a.comp} {AWARD_LABEL[a.kind]}</span>)}
+              {playerAwards(c, p.id).map((a, i) => <span key={i} className={`pill ${majorAward(a.kind) ? 'club' : ''}`} title={a.value}>{a.year}년차 {a.comp} {AWARD_LABEL[a.kind]}</span>)}
             </div>
           )}
           {p.fixed && FAST_GROWTH[p.name] && (

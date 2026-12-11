@@ -6,9 +6,9 @@ import { reviewMatch } from '@/game/match/review';
 import type { ScoutSection } from '@/game/coach/scouting';
 import { PROGRAMS, INTENSITY, teamOverall } from '@/game/team/school';
 import { CAPTAIN, josa } from '@/game/team/people';
-import { GRUDGE, PREPARATION, RECRUITING, campaignYears, prospectsOf, recruitChance, seasonGoal, today } from '@/game/career/season';
+import { GRUDGE, YEAR_AWARDS, PREPARATION, RECRUITING, campaignYears, prospectsOf, recruitChance, seasonGoal, today } from '@/game/career/season';
 import { originalsEntering } from '@/game/team/dataset';
-import type { BoxTeam, Career, CompetitionResult, DayReport, Farewell, GrowthEvent, InjuryEvent, YearReview } from '@/game/types';
+import type { Award, BoxTeam, Career, CompetitionResult, DayReport, Farewell, GrowthEvent, InjuryEvent, YearReview } from '@/game/types';
 
 export type MessageKind = 'welcome' | 'match' | 'training' | 'round' | 'competition' | 'injury' | 'season' | 'scout' | 'event';
 
@@ -54,6 +54,7 @@ export interface Message {
   injuries?: InjuryEvent[];
   round?: { name: string; matches: MatchLine[] };
   competition?: CompetitionResult;
+  awards?: Award[]; // 연말 시상식 (season.ts pickYearAwards)
   graduates?: PlayerNote[];
   recruits?: PlayerNote[];
   missed?: PlayerNote[]; // 영입 목표였지만 놓친 유망주
@@ -302,6 +303,16 @@ export function buildMessages(
 
   if (r.yearEnd) {
     const y = r.yearEnd;
+    if (y.awards?.length) {
+      const mvp = y.awards.find((a) => a.kind === 'mvp');
+      const ours = [...new Set(y.awards.filter((a) => a.teamId === me).map((a) => a.name))];
+      out.push({
+        ...when, kind: 'competition', from: '현 고교농구연맹',
+        title: `${YEAR_AWARDS} — ${y.year}년차 ${career.prefecture}`,
+        summary: `MVP ${mvp ? `${mvp.name} (${mvp.team})` : '없음'} · ${ours.length ? `우리 학교 수상 ${ours.join(', ')}` : '우리 학교 수상자 없음'}`,
+        awards: y.awards,
+      });
+    }
     if (y.final) {
       out.push({
         ...when, kind: 'season', from: '교장',

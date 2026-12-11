@@ -323,12 +323,13 @@ export interface CompetitionResult {
   awards?: Award[]; // 대회 시상 (이 기능 전의 대회에는 없다)
 }
 
-// 대회 시상: 대회가 끝나면 우리 현 선수 가운데 MVP·베스트 5·득점왕·리바운드왕·어시스트왕을 뽑는다 (season.ts pickAwards)
-export type AwardKind = 'mvp' | 'best5' | 'pts' | 'reb' | 'ast';
+// 대회 시상: 대회가 끝나면 우리 현 선수 가운데 MVP·베스트 5·득점왕·리바운드왕·어시스트왕·수비상을 뽑는다 (season.ts pickAwards)
+// 연말 시상식: 졸업식 날 한 해 공식전 기록으로 같은 상에 기량발전상·신인상을 더해 뽑는다 (season.ts pickYearAwards)
+export type AwardKind = 'mvp' | 'best5' | 'pts' | 'reb' | 'ast' | 'dpoy' | 'mip' | 'rookie';
 export interface Award {
   year: number;
-  key: CompetitionKey;
-  comp: string; // 대회 이름
+  key: CompetitionKey | 'year'; // 'year'는 연말 시상식
+  comp: string; // 대회 이름 (연말 시상식은 '연말 시상식')
   kind: AwardKind;
   id: string;
   name: string;
@@ -447,6 +448,7 @@ export interface Career {
   eventHistory?: { key: EventKey; year: number }[]; // 최근에 생긴 사건 (같은 사건이 잇따라 나오지 않게, 해마다 한 번인 사건을 거르게)
   gameLog?: Record<string, GameLine[]>; // 우리 선수별 경기 기록 (재학 중인 선수만 남긴다)
   trend?: Record<string, TrendPoint[]>; // 우리 선수별 종합 능력치 변화
+  yearStart?: Record<string, number>; // 학년 첫날 현 안 모든 선수의 종합 능력치 (연말 기량발전상)
   forcedRest?: boolean; // 사건의 결과로 오늘 훈련이 휴식으로 바뀐다
   retired?: boolean; // 올해 내 팀의 경기가 모두 끝나 3학년이 은퇴했다 (졸업 때까지 팀 훈련에서 빠진다)
 }
@@ -590,6 +592,7 @@ export interface YearSummary {
   missed?: Player[]; // 영입 목표였지만 다른 학교로 간 유망주
   prestige?: [number, number]; // 우리 학교 수준 [올해, 내년]
   farewell?: Farewell; // 졸업생들이 내 임기 중에 남긴 기록
+  awards?: Award[]; // 연말 시상식
 }
 
 // 대회 대진 발표

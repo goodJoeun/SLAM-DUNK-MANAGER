@@ -1127,3 +1127,6 @@ button, select, summary, label, [role="tab"], tr.click, li.click, .bench-row, .m
 .free-day { display: grid; gap: 8px; margin: 12px 0; }
 .free-day .practice-pick { margin: 0; }
 .free-scrim { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 8px; background: var(--panel-2); }
+/* 기록 화면의 시상 기록 (RecordsView AwardHistory) */
+.award-history { display: grid; gap: 10px; }
+.award-history .row { flex-wrap: wrap; gap: 6px; }
