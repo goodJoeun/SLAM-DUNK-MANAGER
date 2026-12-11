@@ -4,6 +4,7 @@ import type { Career, Team, Today } from '@/game/types';
 import type { Act, PlayingState } from '@/state/useGame';
 import { overall } from '@/game/match/engine';
 import { OutlookNotice, StandingsTable } from './CompView';
+import { AlumniTable } from './RecordsView';
 import { EventPeople } from '@/components/layout/EventModal';
 import {
   Attr, CalendarStrip, CondBar, Crest, DEFENSE, FOCUS, FormPills, Icon, PageTitle, Panel, PosBadge, ResultList, SchoolName, clubColor, mean, teamName, usePhone, userTeam,
@@ -258,6 +259,20 @@ function EndView({ S, act }: ViewProps) {
   const titles = flags.filter((f) => f.title).length;
   const nationals = flags.filter((f) => f.national).length;
   const prefTitles = c.results.filter((r) => r.prefChampion === team.name).length;
+  // 내가 키운 선수: 졸업생 명부에서 고른다 (임기 마지막 해의 3학년도 졸업식 날 명부에 들어간다)
+  const alumni = c.alumni ?? [];
+  const most = <T,>(list: T[], score: (x: T) => number) => list.reduce<T | null>((top, x) => (top == null || score(x) > score(top) ? x : top), null);
+  const grown = most(alumni.filter((a) => a.from?.joined), (a) => a.ovr - a.from!.ovr);
+  const scorer = most(alumni.filter((a) => a.games >= 6), (a) => a.pts);
+  const oneGame = most(alumni.filter((a) => a.best), (a) => a.best!.pts);
+  const best = most(alumni, (a) => a.ovr);
+  const picks = [
+    grown && grown.ovr > grown.from!.ovr && { label: '가장 크게 자란 선수', a: grown, text: `입학 ${grown.from!.ovr} → 졸업 ${grown.ovr} (+${grown.ovr - grown.from!.ovr})` },
+    best && { label: '졸업 때 가장 강했던 선수', a: best, text: `종합 ${best.ovr} · ${best.graduated}년차 졸업` },
+    scorer && { label: '득점 기계', a: scorer, text: `공식전 ${scorer.games}경기 · 경기당 ${scorer.pts.toFixed(1)}점` },
+    oneGame && { label: '한 경기 최다 득점', a: oneGame, text: `${oneGame.best!.pts}점 · ${oneGame.best!.year}년차 ${oneGame.best!.opponent}전` },
+  ].filter(Boolean) as { label: string; a: { name: string }; text: string }[];
+  const mineJoined = alumni.filter((a) => a.from?.joined).length;
   return (
     <div className="page">
       <PageTitle title={`${campaignYears(c)}년의 기록`} sub={`${team.name} · 캠페인 종료`}>
@@ -270,6 +285,13 @@ function EndView({ S, act }: ViewProps) {
         <div><small>마지막 팀 전력</small><b><Attr v={teamOverall(team)} /></b></div>
         <div><small>학교 수준</small><b>{team.prestige}</b></div>
       </div>
+      {picks.length > 0 && (
+        <Panel title="내가 키운 선수" action={<span className="hint">졸업생 {alumni.length}명 · 그중 내 임기 중 입학 {mineJoined}명</span>}>
+          <div className="kv">
+            {picks.map((x) => <div key={x.label}><small>{x.label}</small><b>{x.a.name}</b><span className="muted">{x.text}</span></div>)}
+          </div>
+        </Panel>
+      )}
       <Panel title="대회별 성적" flush>
         <div className="table-wrap"><table className="data">
           <thead><tr><th className="l">연도</th><th className="l">대회</th><th className="l">우리 학교</th><th className="l">현 예선 1위</th><th className="l">전국 우승</th></tr></thead>
@@ -283,6 +305,9 @@ function EndView({ S, act }: ViewProps) {
             ))}
           </tbody>
         </table></div>
+      </Panel>
+      <Panel title="졸업생 명부" flush action={<span className="hint">기록은 내 임기 중 공식전</span>}>
+        {alumni.length ? <AlumniTable list={alumni} /> : <p className="empty">졸업생 기록이 없습니다 (졸업생 명부가 생기기 전의 저장입니다).</p>}
       </Panel>
     </div>
   );

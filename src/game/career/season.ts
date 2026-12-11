@@ -941,21 +941,34 @@ function daysToGraduation(state: Career) {
 // 은퇴한 3학년: 졸업 때까지 명단에는 남지만 팀 훈련에서 빠진다 (state.retired인 동안의 내 팀에만 쓴다)
 export const isRetired = (p: Player) => p.year >= 3;
 
+// 우리 선수의 내 임기 중 기록 (공식전): 처음 봤을 때와 지금의 종합 능력치, 출전 수와 평균, 최다 득점 경기
+function careerLine(state: Career, p: Player): FarewellLine {
+  const games = (state.gameLog?.[p.id] ?? []).filter((g) => g.official);
+  const avg = (k: 'pts' | 'reb' | 'ast') => (games.length ? games.reduce((sum, g) => sum + g[k], 0) / games.length : 0);
+  const best = games.reduce<GameLine | null>((top, g) => (!top || g.pts > top.pts ? g : top), null);
+  const first = p.joined?.ovr ?? state.trend?.[p.id]?.[0]?.ovr;
+  return {
+    id: p.id, name: p.name, pos: p.pos, ovr: overall(p),
+    from: first == null ? undefined : { ovr: first, joined: !!p.joined },
+    games: games.length, pts: avg('pts'), reb: avg('reb'), ast: avg('ast'),
+    best: best && best.pts > 0 ? { pts: best.pts, opponent: best.opponent, year: best.year } : undefined,
+  };
+}
+
+// 졸업하는 우리 선수를 졸업생 명부에 남긴다 (경기 기록을 지우기 전에)
+function recordAlumni(state: Career, leaving: Player[]) {
+  if (!leaving.length) return;
+  state.alumni = [...(state.alumni ?? []), ...leaving.map((p) => ({
+    ...careerLine(state, p),
+    since: Math.max(1, state.year - (p.year - 1)), graduated: state.year, trait: p.trait,
+    scouted: p.joined?.scouted, star: p.joined?.star,
+  }))];
+}
+
 // 은퇴하는 3학년의 기록 (내 임기 중 공식전)
 function farewellOf(state: Career): Farewell {
   const me = state.userTeamId;
-  const players: FarewellLine[] = state.teams[me].players.filter(isRetired).map((p) => {
-    const games = (state.gameLog?.[p.id] ?? []).filter((g) => g.official);
-    const avg = (k: 'pts' | 'reb' | 'ast') => (games.length ? games.reduce((sum, g) => sum + g[k], 0) / games.length : 0);
-    const best = games.reduce<GameLine | null>((top, g) => (!top || g.pts > top.pts ? g : top), null);
-    const first = p.joined?.ovr ?? state.trend?.[p.id]?.[0]?.ovr;
-    return {
-      id: p.id, name: p.name, pos: p.pos, ovr: overall(p),
-      from: first == null ? undefined : { ovr: first, joined: !!p.joined },
-      games: games.length, pts: avg('pts'), reb: avg('reb'), ast: avg('ast'),
-      best: best && best.pts > 0 ? { pts: best.pts, opponent: best.opponent, year: best.year } : undefined,
-    };
-  }).sort((a, b) => b.ovr - a.ovr);
+  const players = state.teams[me].players.filter(isRetired).map((p) => careerLine(state, p)).sort((a, b) => b.ovr - a.ovr);
   return {
     year: state.year, final: state.year >= campaignYears(state),
     finish: state.comp?.finish[me] ?? null,
@@ -1108,6 +1121,7 @@ function endYear(state: Career, rng: Rng): YearSummary {
   const scouting = summary.final ? { joined: [], missed: [] } : resolveRecruiting(state, rng); // 평가로 신임이 바뀌기 전의 가능성으로 정한다
   summary.review = reviewYear(state); // 올해 목표를 이뤘는지
   if (summary.final) {
+    recordAlumni(state, state.teams[state.userTeamId].players.filter((p) => p.year >= 3)); // 임기 마지막 해의 3학년도 이날 졸업한다
     state.finished = true;
     return summary;
   }
@@ -1134,6 +1148,7 @@ function endYear(state: Career, rng: Rng): YearSummary {
 
     if (mine) summary.farewell = farewellOf(state); // 명단에서 빠지기 전에 기록을 남긴다
     const leaving = team.players.filter((p) => p.year >= 3);
+    if (mine) recordAlumni(state, leaving);
     team.players = team.players.filter((p) => p.year < 3);
     for (const p of team.players) { p.year++; p.condition = 100; p.injuredDays = 0; }
     const joined = mine ? scouting.joined : [];

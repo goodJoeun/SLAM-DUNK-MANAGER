@@ -413,6 +413,7 @@ export interface Career {
   event?: CareerEvent; // 오늘 감독이 결정해야 하는 사건 (고르기 전에는 하루를 진행할 수 없다)
   lastEventDay?: number;
   lastEventKey?: EventKey;
+  alumni?: Alumnus[]; // 졸업생 명부 (이 기능 전의 저장에는 그때까지의 졸업생이 없다)
   promises?: CoachPromise[]; // 사건에서 감독이 한 약속 (people.ts PROMISE)
   eventHistory?: { key: EventKey; year: number }[]; // 최근에 생긴 사건 (같은 사건이 잇따라 나오지 않게, 해마다 한 번인 사건을 거르게)
   gameLog?: Record<string, GameLine[]>; // 우리 선수별 경기 기록 (재학 중인 선수만 남긴다)
@@ -427,6 +428,14 @@ export interface FarewellLine {
   from?: { ovr: number; joined: boolean }; // 처음 봤을 때의 종합 능력치. joined: 내 임기 중에 입학했다 (아니면 부임 때의 값)
   games: number; pts: number; reb: number; ast: number; // 내 임기 중 공식전 출전 수와 경기당 평균
   best?: { pts: number; opponent: string; year: number }; // 가장 많이 득점한 공식전
+}
+// 졸업생 명부: 내 임기 중에 졸업한 우리 선수. 경기 기록은 졸업하면 지워지므로 졸업할 때 한 줄로 남긴다
+export interface Alumnus extends FarewellLine {
+  since: number; // 내 임기 중 처음 재학한 해 (연차)
+  graduated: number; // 졸업한 해 (연차)
+  trait?: TraitKey;
+  scouted?: boolean; // 영입한 유망주
+  star?: boolean; // 특급 신입생
 }
 export interface Farewell {
   year: number;
