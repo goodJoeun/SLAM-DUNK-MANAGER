@@ -9,7 +9,7 @@
 import { makeRng } from '../rng.ts';
 import { overall } from '../match/engine.ts';
 import type { Rng } from '../rng.ts';
-import type { Career, CareerEvent, EventKey, Player, RatingKey, Team, TraitKey } from '../types.ts';
+import type { CalendarDay, Career, CareerEvent, EventKey, Player, RatingKey, Team, TraitKey } from '../types.ts';
 
 export const MORALE = {
   base: 60, // 보통 사기. 이 값일 때 경기력·훈련 효율 보정이 0이다
@@ -22,7 +22,13 @@ export const MORALE = {
   growth: 0.2, // 사기 40 차이당 훈련 성장 배율 변화 (사기 100이면 ×1.2, 20이면 ×0.8)
   eventChance: 0.25, // 경기 없는 날 아침에 사건이 생길 확률
   eventCooldown: 2, // 사건 사이의 최소 간격(일)
+  eventRecent: 5, // 최근 이만큼의 사건과 같은 사건은 다시 고르지 않는다
+  eventStreak: 2, // 공식전 연승·연패가 이만큼이면 그에 맞는 사건이 잘 생긴다
 };
+
+// 공식전에서 쓴 전술의 이름 (공격 중심/수비). 같은 전술을 되풀이하면 상대가 읽는다 (season.ts READ)
+export type TacticPick = { focus?: string | null; defense?: string | null };
+export const tacticKey = (t: TacticPick) => `${t.focus ?? 'balanced'}/${t.defense ?? 'man'}`;
 
 export const TRAITS: Record<TraitKey, { label: string; info: string }> = {
   steady: { label: '성실함', info: '특별한 기복 없이 꾸준합니다.' },
@@ -138,14 +144,29 @@ export function moraleOvernight(team: Team) {
 // ---------- 사건 ----------
 
 interface EventCtx { state: Career; team: Team; a: Player; b: Player | null; rng: Rng; out: string[] }
+// 사건을 고를 때 보는 오늘의 사정. nextOfficial·readRepeats는 season.ts가 넘겨준다
+export interface EventHints {
+  nextOfficial: number | null; // 다음 공식전까지 남은 날 (상대가 정해졌을 때만)
+  readRepeats: number; // 최근 공식전에서 지금 전술을 쓴 횟수
+}
+interface Situation extends EventHints {
+  state: Career;
+  day: CalendarDay;
+  tomorrow?: CalendarDay;
+  streak: number; // 올해 공식전 연승(+)·연패(-)
+}
+type Label = string | ((a: Player, b: Player | null) => string);
 interface EventDef {
   from: string;
   title: (a: Player, b: Player | null) => string;
   body: (a: Player, b: Player | null) => string[];
   // 이 사건의 주인공이 될 수 있는 선수 (b가 필요한 사건은 pickB도 준다)
-  pickA: (team: Team) => Player[];
+  pickA: (team: Team, s: Situation) => Player[];
   pickB?: (team: Team, a: Player) => Player[];
-  options: { label: string; hint: string; apply: (c: EventCtx) => void }[];
+  // 오늘 이 사건이 뽑힐 무게 (없으면 1, 0이면 생기지 않는다). 시기·상황에 맞는 사건은 무겁게 둔다
+  weight?: (s: Situation) => number;
+  oncePerYear?: boolean;
+  options: { label: Label; hint: string; apply: (c: EventCtx) => void }[];
 }
 
 const healthy = (team: Team) => team.players.filter((p) => !p.injuredDays);
@@ -163,6 +184,10 @@ function grow(c: EventCtx, p: Player, keys: RatingKey[], amount: number) {
   }
   if (up.length) c.out.push(`${p.name}의 능력치가 올랐습니다 (${up.length}건).`);
 }
+// 모두에게 조금씩 (선수마다 문장을 남기지 않는다)
+const growAll = (c: EventCtx, keys: RatingKey[], amount: number) => everyone(c, (p) => grow({ ...c, out: [] }, p, keys, amount));
+const ledBy = (team: Team) => starters(team).some((p) => traitOf(p) === 'leader');
+const best = (ps: Player[]) => [...ps].sort((x, y) => overall(y) - overall(x));
 const weakest = (p: Player, keys: RatingKey[]) => [...keys].sort((x, y) => p.ratings[x] - p.ratings[y]).slice(0, 2);
 const SKILLS: RatingKey[] = ['ins', 'dnk', 'ft', 'mid', 'tp', 'oiq', 'diq', 'mdf', 'tdf', 'drb', 'pss', 'reb'];
 
@@ -214,9 +239,10 @@ const EVENTS: Record<EventKey, EventDef> = {
   },
   exam: {
     from: '교무실',
-    title: () => '중간고사가 코앞입니다',
+    title: () => '시험이 코앞입니다',
     body: () => ['담임 선생님들이 농구부 성적을 걱정하고 있습니다. 낙제점을 받으면 보충 수업으로 훈련에 빠져야 할 수도 있습니다.'],
     pickA: (team) => healthy(team),
+    weight: (s) => (/훈련$/.test(s.day.phase) && !s.day.camp ? 2 : 0), // 시험은 대회 사이의 훈련 기간에만
     options: [
       { label: '오늘은 훈련을 쉬고 다 같이 공부한다', hint: '오늘 훈련이 휴식으로 바뀝니다. 교장의 신임과 사기가 오릅니다.', apply: (c) => { c.state.forcedRest = true; trust(c, 3); everyone(c, (p) => addMorale(p, 2)); c.out.push('체육관 대신 교실에 모여 문제집을 풀었습니다. 교장이 흐뭇해합니다.'); } },
       { label: '훈련은 그대로, 공부는 각자 알아서', hint: '훈련은 지키지만, 낙제자가 나오면 며칠 빠집니다.', apply: (c) => {
@@ -266,6 +292,8 @@ const EVENTS: Record<EventKey, EventDef> = {
     title: () => '연습 경기 제안',
     body: () => ['다른 학교 감독에게서 전화가 왔습니다. 내일 연습 경기를 하자고 합니다. 일정이 비는 기간에 실전 감각을 유지할 기회입니다.'],
     pickA: (team) => healthy(team),
+    // 내일이 훈련일이어야 하고, 공식전 직전이나 3학년이 은퇴한 뒤(올해 경기를 더 잡지 않는다)에는 생기지 않는다
+    weight: (s) => (s.tomorrow?.type === 'training' && !s.tomorrow.start && !s.state.retired && !(s.nextOfficial != null && s.nextOfficial <= 2) ? 1 : 0),
     options: [
       { label: '현 내 강호를 불러 달라고 한다', hint: '내일이 연습 경기가 됩니다. 강한 상대일수록 경기 경험이 많이 쌓입니다.', apply: (c) => bookFriendly(c, true) },
       { label: '비슷한 수준의 학교와 한다', hint: '내일이 연습 경기가 됩니다. 이기면 사기가 오릅니다.', apply: (c) => bookFriendly(c, false) },
@@ -296,7 +324,183 @@ const EVENTS: Record<EventKey, EventDef> = {
       { label: '눈감아 준다', hint: '당장은 조용하지만 기강이 흐트러집니다.', apply: (c) => { everyone(c, (p) => { if (p !== c.a) addMorale(p, -3); }); c.out.push('부원들 사이에서 불만이 나오고 있습니다.'); } },
     ],
   },
+  // ---------- 시기·상황에 맞춰 생기는 사건 ----------
+  nerves: {
+    from: '코치진',
+    title: (a) => `${a.name}의 대회 전 긴장`,
+    body: (a) => [`공식전을 앞두고 ${a.year}학년 ${josa(a.name, '이', '가')} 슛 연습에서 실수를 연발합니다. 손이 굳어 있습니다.`],
+    pickA: (team) => starters(team).filter((p) => p.year <= 2 && traitOf(p) !== 'clutch'),
+    weight: (s) => (s.nextOfficial != null && s.nextOfficial >= 1 && s.nextOfficial <= 2 ? 4 : 0),
+    options: [
+      { label: '3학년 선배와 짝을 지어 슛을 던지게 한다', hint: '사기가 오릅니다. 주전에 리더가 있으면 효과가 큽니다.', apply: (c) => { const led = ledBy(c.team); addMorale(c.a, led ? 10 : 6); c.out.push(led ? `주장이 ${josa(c.a.name, '을', '를')} 붙잡고 끝까지 패스를 넣어 줬습니다.` : `${josa(c.a.name, '은', '는')} 조금씩 감을 찾았습니다.`); } },
+      { label: '일찍 들여보내 푹 쉬게 한다', hint: '컨디션이 오르고 사기도 조금 오릅니다.', apply: (c) => { cond(c.a, 12); addMorale(c.a, 3); c.out.push(`${josa(c.a.name, '은', '는')} 일찍 집에 갔습니다.`); } },
+      { label: '긴장도 실력이라며 그대로 둔다', hint: '천재형·노력파는 스스로 이겨 내지만, 다른 선수는 더 굳을 수 있습니다.', apply: (c) => {
+        const t = traitOf(c.a);
+        const ok = t === 'genius' || t === 'worker' || (t !== 'moody' && c.rng.chance(0.5));
+        addMorale(c.a, ok ? 5 : -6);
+        c.out.push(ok ? `${josa(c.a.name, '은', '는')} 스스로 긴장을 털어 냈습니다.` : `${josa(c.a.name, '은', '는')} 끝내 굳은 얼굴로 체육관을 나갔습니다.`);
+      } },
+    ],
+  },
+  losing: {
+    from: '주장',
+    title: () => '연패의 그늘',
+    body: (a) => [`공식전에서 내리 졌습니다. 체육관에서 웃음소리가 사라졌고, ${josa(a.name, '은', '는')} 혼자 남아 말없이 공만 튀기고 있습니다.`],
+    pickA: (team) => best(starters(team)).slice(0, 1),
+    weight: (s) => (s.streak <= -MORALE.eventStreak ? 5 : 0),
+    options: [
+      { label: '다 같이 라면을 먹으러 간다', hint: '전원의 사기가 오릅니다.', apply: (c) => { everyone(c, (p) => addMorale(p, 6)); c.out.push('감독이 한턱냈습니다. 오랜만에 웃음이 터졌습니다.'); } },
+      { label: '진 경기를 함께 돌려 본다', hint: '전원의 공격·수비 이해가 조금 오릅니다. 리더가 있으면 분위기도 풀립니다.', apply: (c) => { growAll(c, ['oiq', 'diq'], 0.4); if (ledBy(c.team)) everyone(c, (p) => addMorale(p, 3)); c.out.push('어디서 무너졌는지 하나씩 짚었습니다.'); } },
+      { label: '지옥 훈련으로 털어 낸다', hint: '전원이 지치고 약한 능력치가 조금 오릅니다. 노력파는 불타오르고 게으른 선수는 반발합니다.', apply: (c) => {
+        everyone(c, (p) => { grow({ ...c, out: [] }, p, weakest(p, SKILLS), 0.5); cond(p, -10); const t = traitOf(p); addMorale(p, t === 'worker' ? 4 : t === 'lazy' ? -6 : -1); });
+        c.out.push('다들 바닥에 드러누울 때까지 뛰었습니다.');
+      } },
+    ],
+  },
+  newspaper: {
+    from: '지역 신문',
+    title: () => '지역 신문의 취재 요청',
+    body: (a) => [`연승 중인 농구부를 지역 신문 기자가 찾아왔습니다. 에이스 ${a.name}의 인터뷰를 원합니다.`],
+    pickA: (team) => best(starters(team)).slice(0, 1),
+    weight: (s) => (s.streak >= MORALE.eventStreak ? 4 : 0),
+    options: [
+      { label: (a) => `${a.name} 단독 인터뷰를 허락한다`, hint: '에이스의 사기와 교장의 신임이 오르지만, 다른 부원들은 조금 서운해합니다.', apply: (c) => { addMorale(c.a, 10); everyone(c, (p) => { if (p !== c.a) addMorale(p, -1); }); trust(c, 3); c.out.push(`다음 날 신문에 ${c.a.name}의 사진이 크게 실렸습니다.`); } },
+      { label: '팀 사진과 함께 실어 달라고 한다', hint: '전원의 사기와 교장의 신임이 조금 오릅니다.', apply: (c) => { everyone(c, (p) => addMorale(p, 3)); trust(c, 2); c.out.push('부원 모두가 나온 사진이 실렸습니다. 교내 게시판에도 붙었습니다.'); } },
+      { label: '대회가 끝날 때까지 취재를 사양한다', hint: '들뜨지 않고 훈련에 집중합니다. 전원의 컨디션이 조금 오르고, 노력파·리더는 좋아합니다.', apply: (c) => { everyone(c, (p) => { cond(p, 3); const t = traitOf(p); if (t === 'worker' || t === 'leader') addMorale(p, 3); }); c.out.push('정중히 돌려보냈습니다. 체육관은 조용합니다.'); } },
+    ],
+  },
+  comeback: {
+    from: '의료진',
+    title: (a) => `${a.name}의 복귀`,
+    body: (a) => [`며칠 쉬었던 ${josa(a.name, '이', '가')} 내일부터 팀 훈련에 돌아옵니다. 몸이 근질근질하다며 벌써 공을 만지고 있습니다.`],
+    pickA: (team) => team.players.filter((p) => p.injuredDays === 1),
+    weight: () => 3,
+    options: [
+      { label: '처음 며칠은 가볍게 몸만 풀게 한다', hint: '컨디션이 오릅니다. 노력파는 답답해합니다.', apply: (c) => { cond(c.a, 15); if (traitOf(c.a) === 'worker') addMorale(c.a, -3); c.out.push(`${josa(c.a.name, '은', '는')} 천천히 몸을 끌어올리기로 했습니다.`); } },
+      { label: '트레이너와 하체를 보강한다', hint: '힘·지구력이 오르지만 조금 지칩니다.', apply: (c) => { grow(c, c.a, ['str', 'end'], 0.7); cond(c.a, -6); } },
+      { label: '바로 정상 훈련에 합류시킨다', hint: '사기가 오르지만, 15% 확률로 무리하다 다시 다칩니다 (강철 체력은 덜합니다).', apply: (c) => {
+        if (c.rng.chance(traitOf(c.a) === 'ironman' ? 0.06 : 0.15)) { c.a.injuredDays = Math.max(c.a.injuredDays, c.rng.int(3, 6)); addMorale(c.a, -5); c.out.push(`${josa(c.a.name, '이', '가')} 첫날부터 무리하다 다시 다쳤습니다. ${c.a.injuredDays}일 더 쉽니다.`); }
+        else { addMorale(c.a, 6); c.out.push(`${josa(c.a.name, '은', '는')} 펄펄 날았습니다.`); }
+      } },
+    ],
+  },
+  campNight: {
+    from: '합숙소',
+    title: () => '합숙의 밤',
+    body: () => ['불을 끈 뒤에도 방마다 소곤거리는 소리가 들립니다. 다들 들떠서 잠들 기색이 없습니다.'],
+    pickA: (team) => healthy(team),
+    weight: (s) => (s.day.camp ? 4 : 0),
+    options: [
+      { label: '못 본 척 수다를 떨게 둔다', hint: '전원의 사기가 오르지만 조금 지칩니다.', apply: (c) => { everyone(c, (p) => { addMorale(p, 5); cond(p, -3); }); c.out.push('새벽까지 웃음소리가 그치지 않았습니다. 부원들이 한층 가까워졌습니다.'); } },
+      { label: '불러 모아 전술 노트를 같이 정리한다', hint: '전원의 공격·수비 이해가 조금 오르고 조금 지칩니다.', apply: (c) => { growAll(c, ['oiq', 'diq'], 0.4); everyone(c, (p) => cond(p, -3)); c.out.push('작전판을 펴 놓고 밤늦게까지 이야기했습니다.'); } },
+      { label: '불을 끄고 일찍 재운다', hint: '전원의 컨디션이 오릅니다.', apply: (c) => { everyone(c, (p) => cond(p, 8)); c.out.push('합숙소가 조용해졌습니다. 내일 훈련은 가볍겠습니다.'); } },
+    ],
+  },
+  captain: {
+    from: '부원들',
+    title: () => '올해의 주장',
+    body: (a, b) => [`새 시즌이 시작됐습니다. 부원들이 올해 주장을 누가 맡을지 감독의 결정을 기다리고 있습니다. 3학년 ${josa(a.name, '과', '와')} 에이스 ${josa(b!.name, '이', '가')} 거론됩니다.`],
+    pickA: (team) => healthy(team).filter((p) => p.year >= 3),
+    pickB: (team, a) => best(healthy(team).filter((p) => p !== a)).slice(0, 1),
+    weight: (s) => (s.state.dayIndex < 14 ? 6 : 0),
+    oncePerYear: true,
+    options: [
+      { label: (a) => `3학년 ${a.name}에게 맡긴다`, hint: '선배의 사기가 크게 오릅니다. 리더 성격이면 팀 전체도 오릅니다.', apply: (c) => { addMorale(c.a, 10); if (traitOf(c.a) === 'leader') everyone(c, (p) => addMorale(p, 3)); c.out.push(`${josa(c.a.name, '이', '가')} 주장 완장을 찼습니다.`); } },
+      { label: (_a, b) => `에이스 ${b!.name}에게 맡긴다`, hint: '에이스의 사기가 오르지만 선배는 서운해합니다. 기분파 에이스는 부담을 느낍니다.', apply: (c) => { addMorale(c.b!, traitOf(c.b!) === 'moody' ? -2 : 8); addMorale(c.a, -6); c.out.push(`${josa(c.b!.name, '이', '가')} 주장을 맡았습니다. ${josa(c.a.name, '은', '는')} 애써 웃었습니다.`); } },
+      { label: '부원들의 투표에 맡긴다', hint: '전원의 사기가 조금 오릅니다.', apply: (c) => { everyone(c, (p) => addMorale(p, 3)); const w = c.rng.chance(0.5) ? c.a : c.b!; addMorale(w, 4); c.out.push(`투표 끝에 ${josa(w.name, '이', '가')} 주장으로 뽑혔습니다.`); } },
+    ],
+  },
+  seniorLast: {
+    from: '3학년',
+    title: (a) => `${a.name}의 마지막 대회`,
+    body: (a) => [`${a.name}에게는 고교 마지막 대회입니다. 훈련이 끝난 뒤 찾아와 "후회 없이 끝내고 싶습니다"라고 말합니다.`],
+    pickA: (team) => healthy(team).filter((p) => p.year >= 3),
+    weight: (s) => (!s.state.retired && (s.day.phase === '겨울 훈련' || s.day.phase === '윈터컵 현 예선') ? 5 : 0),
+    oncePerYear: true,
+    options: [
+      { label: '남은 기간 개인 특훈을 붙여 준다', hint: '약한 능력치가 오르고 사기도 오르지만 지칩니다.', apply: (c) => { grow(c, c.a, weakest(c.a, SKILLS), 1); cond(c.a, -8); addMorale(c.a, 6); } },
+      { label: '후배들 앞에서 각오를 말하게 한다', hint: '전원의 사기가 오릅니다. 리더 성격이면 효과가 큽니다.', apply: (c) => { const lead = traitOf(c.a) === 'leader'; everyone(c, (p) => addMorale(p, lead ? 5 : 3)); addMorale(c.a, 4); c.out.push('후배들이 숙연해졌습니다. 마지막 대회를 선배와 함께 치르겠다고 입을 모았습니다.'); } },
+      { label: '마지막까지 주전 경쟁이라고 못 박는다', hint: '노력파·승부사에게는 자극이 되지만, 다른 선수는 서운해합니다.', apply: (c) => {
+        const t = traitOf(c.a);
+        if (t === 'worker' || t === 'clutch') { addMorale(c.a, 6); grow(c, c.a, weakest(c.a, SKILLS), 0.5); c.out.push(`${josa(c.a.name, '이', '가')} 눈빛을 바꿨습니다.`); }
+        else { addMorale(c.a, -5); c.out.push(`${josa(c.a.name, '은', '는')} 서운한 얼굴로 돌아갔습니다.`); }
+      } },
+    ],
+  },
+  principal: {
+    from: '교장실',
+    title: () => '교장의 호출',
+    body: () => ['교장이 감독을 불렀습니다. "올해 성적이 이대로라면 곤란합니다." 농구부를 바라보는 눈이 차갑습니다.'],
+    pickA: (team) => healthy(team),
+    weight: (s) => ((s.state.trust ?? 50) < 40 ? 3 : 0),
+    options: [
+      { label: '반드시 결과를 내겠다고 약속한다', hint: '신임이 조금 회복되지만, 이야기가 퍼져 부원들이 부담을 느낍니다.', apply: (c) => { trust(c, 4); everyone(c, (p) => addMorale(p, -2)); c.out.push('교장은 일단 지켜보겠다고 했습니다.'); } },
+      { label: '훈련 공개 행사를 연다', hint: '신임이 오르지만, 보여 주기식 훈련으로 전원이 조금 지칩니다.', apply: (c) => { trust(c, 6); everyone(c, (p) => cond(p, -5)); c.out.push('교장과 학부모들이 체육관을 찾았습니다. 박수가 나왔습니다.'); } },
+      { label: '선수들이 크고 있다고 차분히 설명한다', hint: '교장이 납득하면 신임이 크게 오릅니다. 반반입니다.', apply: (c) => {
+        if (c.rng.chance(0.5)) { trust(c, 7); c.out.push('교장이 고개를 끄덕였습니다. "그렇다면 조금 더 기다려 보지요."'); }
+        else { trust(c, -2); c.out.push('교장은 "결과로 보여 주세요"라며 말을 잘랐습니다.'); }
+      } },
+    ],
+  },
+  support: {
+    from: '후원회',
+    title: () => '후원회의 지원 제안',
+    body: () => ['요즘 농구부 이야기에 졸업생 후원회가 지원금을 모았습니다. 어디에 쓰면 좋을지 감독에게 묻습니다.'],
+    pickA: (team) => healthy(team),
+    weight: (s) => ((s.state.trust ?? 50) >= 70 ? 2 : 0),
+    oncePerYear: true,
+    options: [
+      { label: '슈팅 머신을 들여놓는다', hint: '전원의 미들슛·3점슛·자유투가 조금 오릅니다.', apply: (c) => { growAll(c, ['mid', 'tp', 'ft'], 0.4); c.out.push('체육관 한쪽에 슈팅 머신이 들어왔습니다. 쉬는 시간마다 줄이 섭니다.'); } },
+      { label: '웨이트 기구를 산다', hint: '전원의 힘·지구력이 조금 오릅니다.', apply: (c) => { growAll(c, ['str', 'end'], 0.5); c.out.push('웨이트실이 새 기구로 채워졌습니다.'); } },
+      { label: '새 유니폼과 농구화를 맞춘다', hint: '전원의 사기가 크게 오릅니다.', apply: (c) => { everyone(c, (p) => addMorale(p, 8)); c.out.push('새 유니폼을 입은 부원들이 거울 앞을 떠나지 않습니다.'); } },
+    ],
+  },
+  spy: {
+    from: '매니저',
+    title: () => '훈련을 엿보는 눈',
+    body: () => ['체육관 2층 창문 너머로 다음 상대 학교의 교복이 보입니다. 우리 훈련을 지켜보며 뭔가 적고 있습니다.'],
+    pickA: (team) => healthy(team),
+    weight: (s) => (s.nextOfficial != null && s.nextOfficial <= 5 && s.readRepeats >= 2 ? 4 : 0),
+    options: [
+      { label: '문을 잠그고 비공개로 훈련한다', hint: '상대가 우리 전술을 덜 읽습니다 (최근 공식전 기록에서 지금 전술이 한 번 지워집니다).', apply: (c) => forgetTactic(c, 1) },
+      { label: '일부러 다른 전술을 연습해 보여 준다', hint: '상대가 헷갈립니다 (지금 전술이 두 번 지워집니다). 훈련이 어수선해 전원이 조금 지칩니다.', apply: (c) => { forgetTactic(c, 2); everyone(c, (p) => cond(p, -4)); } },
+      { label: '보든 말든 하던 대로 한다', hint: '아무 일도 없습니다. 주전에 리더가 있으면 부원들이 오히려 힘을 냅니다.', apply: (c) => { if (ledBy(c.team)) { everyone(c, (p) => addMorale(p, 2)); c.out.push('"볼 테면 보라지." 주장의 한마디에 분위기가 달아올랐습니다.'); } else c.out.push('상대는 한참 지켜보다 돌아갔습니다.'); } },
+    ],
+  },
+  gymShare: {
+    from: '체육부',
+    title: () => '체육관을 나눠 써야 합니다',
+    body: () => ['배구부가 대회를 앞두고 오늘 체육관을 절반 써야 한다고 합니다.'],
+    pickA: (team) => healthy(team),
+    options: [
+      { label: '반쪽 코트에서 슛 훈련을 한다', hint: '전원의 미들슛·자유투가 조금 오릅니다.', apply: (c) => { growAll(c, ['mid', 'ft'], 0.3); c.out.push('좁은 코트에서 슛만 던졌습니다.'); } },
+      { label: '운동장을 달리며 체력을 다진다', hint: '전원의 지구력·스피드가 조금 오르지만 지칩니다.', apply: (c) => { growAll(c, ['end', 'spd'], 0.4); everyone(c, (p) => cond(p, -6)); c.out.push('운동장을 몇 바퀴나 돌았는지 아무도 세지 않았습니다.'); } },
+      { label: '오늘 훈련은 쉰다', hint: '오늘 훈련이 휴식으로 바뀝니다.', apply: (c) => { c.state.forcedRest = true; c.out.push('오늘은 체육관을 배구부에 내줬습니다.'); } },
+    ],
+  },
 };
+
+// 최근 공식전 기록에서 지금 전술을 times번 지운다 (상대가 덜 읽는다)
+function forgetTactic(c: EventCtx, times: number) {
+  const key = tacticKey(c.team.tactics);
+  const log = [...(c.state.tacticLog ?? [])];
+  let n = 0;
+  for (let i = log.length - 1; i >= 0 && n < times; i--) if (log[i] === key) { log.splice(i, 1); n++; }
+  c.state.tacticLog = log;
+  c.out.push(n ? `상대가 지금 전술을 덜 읽게 됐습니다 (최근 공식전 ${n}경기분).` : '상대가 알아낸 것은 별로 없어 보입니다.');
+}
+
+// 올해 공식전의 최근 연승(+)·연패(-). 마지막 공식전이 엿새보다 오래됐으면 0
+function officialStreak(state: Career) {
+  const games = new Map<number, boolean>();
+  for (const lines of Object.values(state.gameLog ?? {})) for (const g of lines) if (g.official && g.year === state.year) games.set(g.day, g.won);
+  const days = [...games.keys()].sort((x, y) => y - x);
+  if (!days.length || state.dayIndex + 1 - days[0] > 6) return 0;
+  const won = games.get(days[0])!;
+  let n = 0;
+  for (const d of days) { if (games.get(d) !== won) break; n++; }
+  return won ? n : -n;
+}
 
 // 내일을 연습 경기로 바꾼다 (훈련일일 때만)
 function bookFriendly(c: EventCtx, strong: boolean) {
@@ -317,28 +521,42 @@ function bookFriendly(c: EventCtx, strong: boolean) {
 
 const EVENT_KEYS = Object.keys(EVENTS) as EventKey[];
 
-// 오늘 아침의 사건을 정한다 (없으면 null). 내일이 훈련일이어야 하는 사건은 일정을 본다.
-export function rollEvent(state: Career, rng: Rng): CareerEvent | null {
+// 오늘 아침의 사건을 정한다 (없으면 null).
+// 시기·상황에 맞는 사건(대회 직전, 연승·연패, 합숙, 새 시즌, 마지막 대회 등)은 그때 무겁게 뽑히고,
+// 최근에 나온 사건과 올해 이미 나온 '해마다 한 번' 사건은 거른다.
+export function rollEvent(state: Career, rng: Rng, hints: EventHints = { nextOfficial: null, readRepeats: 0 }): CareerEvent | null {
   const team = state.teams[state.userTeamId];
   const day = state.calendar[state.dayIndex];
   // 날짜는 해마다 1일로 돌아가므로, 지난해의 기록(오늘보다 뒤 날짜)은 무시한다
   const since = state.dayIndex - (state.lastEventDay ?? -99);
   if (!day || (since >= 0 && since < MORALE.eventCooldown) || !rng.chance(MORALE.eventChance)) return null;
-  const tomorrow = state.calendar[state.dayIndex + 1];
-  for (let tries = 0; tries < 6; tries++) {
-    const key = EVENT_KEYS[rng.int(0, EVENT_KEYS.length - 1)];
-    if (key === state.lastEventKey) continue;
-    if (key === 'friendly' && (!tomorrow || tomorrow.type !== 'training' || tomorrow.start || state.retired)) continue; // 3학년이 은퇴한 뒤에는 올해 경기를 더 잡지 않는다
+  const s: Situation = { ...hints, state, day, tomorrow: state.calendar[state.dayIndex + 1], streak: officialStreak(state) };
+  const history = state.eventHistory ?? [];
+  const recent = new Set(history.slice(-MORALE.eventRecent).map((h) => h.key));
+  if (state.lastEventKey) recent.add(state.lastEventKey);
+  const retired = (p: Player) => !!state.retired && p.year >= 3; // 은퇴한 3학년은 사건의 주인공이 되지 않는다
+  const pool: { key: EventKey; weight: number; as: Player[] }[] = [];
+  for (const key of EVENT_KEYS) {
     const def = EVENTS[key];
-    const as = def.pickA(team);
-    if (!as.length) continue;
+    if (recent.has(key) || (def.oncePerYear && history.some((h) => h.key === key && h.year === state.year))) continue;
+    const weight = def.weight ? def.weight(s) : 1;
+    if (weight <= 0) continue;
+    const as = def.pickA(team, s).filter((p) => !retired(p));
+    if (as.length) pool.push({ key, weight, as });
+  }
+  while (pool.length) {
+    const { key, as } = pool.splice(rng.weighted(pool.map((x) => x.weight)), 1)[0];
+    const def = EVENTS[key];
     const a = as[rng.int(0, as.length - 1)];
-    const bs = def.pickB?.(team, a) ?? [];
+    const bs = def.pickB?.(team, a).filter((p) => !retired(p)) ?? [];
     if (def.pickB && !bs.length) continue;
+    state.eventHistory = [...history, { key, year: state.year }].slice(-12);
     return { key, a: a.id, b: def.pickB ? bs[rng.int(0, bs.length - 1)].id : undefined };
   }
   return null;
 }
+
+const labelOf = (label: Label, a: Player, b: Player | null) => (typeof label === 'function' ? label(a, b) : label);
 
 export interface EventView {
   from: string;
@@ -354,7 +572,7 @@ export function describeEvent(state: Career, ev: CareerEvent): EventView | null 
   const a = team.players.find((p) => p.id === ev.a);
   const b = ev.b ? team.players.find((p) => p.id === ev.b) ?? null : null;
   if (!def || !a || (ev.b && !b)) return null;
-  return { from: def.from, title: def.title(a, b), body: def.body(a, b), options: def.options.map((o) => ({ label: o.label, hint: o.hint })) };
+  return { from: def.from, title: def.title(a, b), body: def.body(a, b), options: def.options.map((o) => ({ label: labelOf(o.label, a, b), hint: o.hint })) };
 }
 
 // 감독의 선택을 적용한다. 결과 문장을 돌려준다 (받은 소식에 남긴다)
@@ -378,5 +596,5 @@ export function resolveEvent(state: Career, choice: number): (EventView & { chos
   const moved = team.players.map((p) => ({ p, d: Math.round(moraleOf(p) - before.get(p)!) })).filter((x) => Math.abs(x.d) >= 3);
   if (moved.length && moved.length <= 3) ctx.out.push(moved.map((x) => `${x.p.name} 사기 ${x.d > 0 ? '+' : ''}${x.d}`).join(' · '));
   else if (moved.length > 3) { const avg = Math.round(moved.reduce((s, x) => s + x.d, 0) / moved.length); ctx.out.push(`부원 ${moved.length}명의 사기 ${avg > 0 ? '+' : ''}${avg}`); }
-  return { ...view, chosen: option.label, result: ctx.out };
+  return { ...view, chosen: labelOf(option.label, a, b), result: ctx.out };
 }

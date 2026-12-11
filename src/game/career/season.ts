@@ -27,7 +27,8 @@ import { bracketOrder, roundRobin, standings, roundName, BYE } from './competiti
 import { DATASETS, SUCCESSION, buildSchool, enrollOriginals, seasonPart } from '../team/dataset.ts';
 import { keyMoments, playerRating } from '../match/review.ts';
 import { aiStaffEffects, hireBlock, makeCandidates, staffEffects, starterStaff } from '../coach/staff.ts';
-import { moraleAfterMatch, moraleAfterTraining, moraleOvernight, rollEvent } from '../team/people.ts';
+import { moraleAfterMatch, moraleAfterTraining, moraleOvernight, rollEvent, tacticKey } from '../team/people.ts';
+import type { TacticPick } from '../team/people.ts';
 import type { Rng } from '../rng.ts';
 import type { Game } from '../match/engine.ts';
 import type {
@@ -497,8 +498,6 @@ export function rivalPrep(state: Career, opponentId: string) {
 // 손을 놓고 한 전술만 쓰는 감독에게는 상대 분석 이틀 반쯤의 불이익이고, 상대에 맞춰 전술을 고르는 감독은 거의 걸리지 않는다.
 // 템포만 바꾸는 것으로는 풀리지 않는다 (공격 중심이나 수비를 바꿔야 다른 전술로 본다). AI 학교는 한 해 내내 같은 전술을 쓰고, 그건 내가 상대 분석으로 파고든다.
 export const READ = { window: 6, free: 2, perRepeat: 0.5, max: 2 };
-type TacticPick = { focus?: string | null; defense?: string | null };
-const tacticKey = (t: TacticPick) => `${t.focus ?? 'balanced'}/${t.defense ?? 'man'}`;
 export function tacticsRead(state: Career, tactics: TacticPick = state.teams[state.userTeamId].tactics) {
   const repeats = (state.tacticLog ?? []).filter((k) => k === tacticKey(tactics)).length;
   return { repeats, window: READ.window, bonus: clamp((repeats - READ.free) * READ.perRepeat, 0, READ.max) };
@@ -1039,7 +1038,7 @@ export function playDay(state: Career, decision: DayDecision = {}): DayReport | 
   }
   // 새 날 아침: 경기가 없는 날이면 감독이 결정할 사건이 생길 수 있다
   if (!state.finished && decision.events !== false && !userPairing(state) && state.calendar[state.dayIndex].type !== 'graduation') {
-    const event = rollEvent(state, ctx.rng);
+    const event = rollEvent(state, ctx.rng, { nextOfficial: upcomingOfficial(state)?.daysUntil ?? null, readRepeats: tacticsRead(state).repeats });
     if (event) state.event = event;
   }
   return report;

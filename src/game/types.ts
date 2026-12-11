@@ -60,7 +60,8 @@ export interface Player extends BasePlayer {
 }
 
 export type TraitKey = 'steady' | 'worker' | 'genius' | 'clutch' | 'moody' | 'leader' | 'lazy' | 'ironman';
-export type EventKey = 'benchTalk' | 'nightPractice' | 'quarrel' | 'exam' | 'alumni' | 'slump' | 'rookie' | 'friendly' | 'ache' | 'late';
+export type EventKey = 'benchTalk' | 'nightPractice' | 'quarrel' | 'exam' | 'alumni' | 'slump' | 'rookie' | 'friendly' | 'ache' | 'late'
+  | 'nerves' | 'losing' | 'newspaper' | 'comeback' | 'campNight' | 'captain' | 'seniorLast' | 'principal' | 'support' | 'spy' | 'gymShare';
 // 감독의 결정을 기다리는 사건. a·b = 주인공 선수 id
 export interface CareerEvent { key: EventKey; a: string; b?: string }
 
@@ -410,6 +411,7 @@ export interface Career {
   event?: CareerEvent; // 오늘 감독이 결정해야 하는 사건 (고르기 전에는 하루를 진행할 수 없다)
   lastEventDay?: number;
   lastEventKey?: EventKey;
+  eventHistory?: { key: EventKey; year: number }[]; // 최근에 생긴 사건 (같은 사건이 잇따라 나오지 않게, 해마다 한 번인 사건을 거르게)
   gameLog?: Record<string, GameLine[]>; // 우리 선수별 경기 기록 (재학 중인 선수만 남긴다)
   trend?: Record<string, TrendPoint[]>; // 우리 선수별 종합 능력치 변화
   forcedRest?: boolean; // 사건의 결과로 오늘 훈련이 휴식으로 바뀐다
