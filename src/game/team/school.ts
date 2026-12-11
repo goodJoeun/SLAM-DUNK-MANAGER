@@ -322,10 +322,13 @@ export function trainTeam(rng: Rng, team: Team, program: ProgramKey, intensity: 
   return report;
 }
 
+// 상대가 강할수록 경기에서 더 배운다 (전력 차 40이면 두 배 꼴, 0.7~1.5배)
+export const opponentLearning = (opponentOverall: number, ours: number) => clamp(1 + (opponentOverall - ours) / 40, 0.7, 1.5);
+
 // 경기 후: 뛴 만큼 배운다. 강한 상대일수록, 공식전일수록 많이 배운다.
 export function applyMatch(rng: Rng, team: Team, boxTeam: BoxTeam, opponentOverall: number, official: boolean) {
   const report = { growth: [] as GrowthEvent[], injuries: [] as InjuryEvent[] };
-  const level = clamp(1 + (opponentOverall - teamOverall(team)) / 40, 0.7, 1.5) * (official ? GROWTH.officialBonus : 1);
+  const level = opponentLearning(opponentOverall, teamOverall(team)) * (official ? GROWTH.officialBonus : 1);
   for (const line of boxTeam.players) {
     const p = team.players.find((x) => x.id === line.id);
     if (!p || !line.sec) continue;

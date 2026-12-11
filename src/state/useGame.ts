@@ -5,7 +5,7 @@
 // 입력을 처리할 때마다 다시 그리도록 알린다.
 import { useEffect, useReducer, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { careerRecord, createCareer, hireCoach, releaseCoach, today, playDay, playableSchoolIds, prepareUserMatch, toggleRecruitTarget } from '@/game/career/season';
+import { careerRecord, createCareer, hireCoach, pickPractice, releaseCoach, today, playDay, playableSchoolIds, prepareUserMatch, toggleRecruitTarget } from '@/game/career/season';
 import { setLineup, upgradeCareer } from '@/game/team/school';
 import { meetPlayer, resolveEvent } from '@/game/team/people';
 import type { DayDecision } from '@/game/career/season';
@@ -702,6 +702,11 @@ const actions = {
     save(S);
   },
   // 선수 면담 (선수 카드). 결과는 career.meetings에 남는다
+  // 오늘 연습 경기 상대를 고른다 (경기장에 들어가기 전에만)
+  practice({ S }: Ctx, id: string) {
+    if (S.match) return;
+    if (pickPractice(careerOf(S), id)) save(S);
+  },
   meet({ S }: Ctx, id: string, kind: MeetKey) {
     const career = careerOf(S);
     const team = userTeam(S);

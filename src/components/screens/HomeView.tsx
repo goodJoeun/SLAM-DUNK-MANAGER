@@ -1,4 +1,4 @@
-import { GOAL_LABEL, rivalPrep, tacticsRead, PREPARATION, SEASON, campaignYears, finishFlags, knownOpponents, prepProgress, seasonGoal, today, userHasBye, userMatchDays, RECRUITING, TRUST, grudgeOf } from '@/game/career/season';
+import { GOAL_LABEL, rivalPrep, tacticsRead, PREPARATION, SEASON, campaignYears, finishFlags, knownOpponents, prepProgress, seasonGoal, today, userHasBye, userMatchDays, RECRUITING, TRUST, grudgeOf, practiceOptions, PRACTICE } from '@/game/career/season';
 import { PROGRAMS, INTENSITY, teamOverall } from '@/game/team/school';
 import type { Career, Team, Today } from '@/game/types';
 import type { Act, PlayingState } from '@/state/useGame';
@@ -117,6 +117,33 @@ function PromiseNotice({ c, act }: { c: Career; act: Act }) {
   );
 }
 
+// 연습 경기 상대 고르기: 정해진 상대 대신 현에서 가장 강한·약한 학교, 다음 공식전 상대와 붙을 수 있다 (season.ts practiceOptions)
+function PracticePicker({ c, act, current }: { c: PlayingState['career']; act: Act; current: string }) {
+  const opts = practiceOptions(c);
+  if (opts.length < 2) return null;
+  const signed = (x: number) => (Math.round(x) > 0 ? `+${Math.round(x)}` : `${Math.round(x)}`);
+  return (
+    <div className="practice-pick">
+      <p style={{ margin: 0 }}><b>연습 상대 고르기</b> <span className="muted">강한 상대일수록 경기 경험이 크고 이기면 사기가 크게 오릅니다. 약한 상대에게 지면 사기가 크게 떨어집니다</span></p>
+      <div className="practice-opts" role="radiogroup" aria-label="연습 경기 상대">
+        {opts.map((o) => (
+          <button key={o.id} role="radio" aria-checked={o.id === current} className={`btn ${o.id === current ? 'primary' : ''}`} onClick={() => act('practice', o.id)}>
+            <b>{o.name} <span className="muted">전력 {Math.round(o.overall)}</span></b>
+            <span>경기 경험 ×{o.learn.toFixed(2)}</span>
+            <span className="muted">이기면 사기 {signed(o.win)} · 지면 {signed(o.lose)}</span>
+            {(o.scheduled || o.scout) && (
+              <span>
+                {o.scheduled && <span className="pill">정해진 상대</span>}
+                {o.scout && <span className="pill good" title="다음 공식전 상대와 연습 경기를 하면 상대 분석 하루치를 얻습니다">다음 공식전 상대 · 분석 +{PRACTICE.scoutDays}일</span>}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function NextMatchPanel({ S, act, d, team }: { S: PlayingState; act: Act; d: Today; team: Team }) {
   const c = S.career;
   if (d.userMatch) {
@@ -153,6 +180,7 @@ function NextMatchPanel({ S, act, d, team }: { S: PlayingState; act: Act; d: Tod
         {m.official && tacticsRead(S.career).bonus > 0 && (
           <p style={{ textAlign: 'center' }}><span className="pill bad" title="같은 공격 중심·수비를 되풀이해 상대가 대비해 왔습니다. 전술 화면에서 공격 중심이나 수비를 바꾸면 풀립니다">전술이 읽힘 · 상대 능력치 +{tacticsRead(S.career).bonus.toFixed(1)}</span></p>
         )}
+        {!m.official && <PracticePicker c={c} act={act} current={m.opponentId} />}
         <PromiseNotice c={c} act={act} />
         <OpponentBrief S={S} d={d} />
         <div className="row" style={{ justifyContent: 'center' }}>

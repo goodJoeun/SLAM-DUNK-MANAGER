@@ -343,6 +343,7 @@ export interface CalendarDay {
   camp: boolean;
   start?: CompetitionKey; // 이 날부터 새 대회의 현 예선이 시작된다
   opponentId?: string; // 연습 경기 상대
+  scheduled?: string; // 감독이 상대를 바꿨으면 원래 정해져 있던 상대
 }
 
 // 선수별 공식전 누적 기록 (한 해)
@@ -602,6 +603,7 @@ export interface DayReport {
   injuries: InjuryEvent[];
   competitionEnd: CompetitionResult | null;
   scout: PrepInfo | null; // 오늘 상대 분석을 했으면 그 결과
+  practiceScout?: { opponent: string; days: number }; // 다음 공식전 상대와 연습 경기를 해서 얻은 분석
   draw?: DrawInfo; // 오늘 일과 뒤에 다음 대회의 대진이 발표됐으면 그 내용
   yearEnd: YearSummary | null;
   farewell?: Farewell; // 오늘로 올해 내 팀의 경기가 모두 끝나 3학년이 은퇴했다

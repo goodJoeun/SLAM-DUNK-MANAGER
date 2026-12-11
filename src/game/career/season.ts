@@ -21,14 +21,14 @@ import { makeRng } from '../rng.ts';
 import { createGame, overall, simulateGame } from '../match/engine.ts';
 import {
   createSchool, setLineup, recruitClass, pickTactics, teamOverall, newPlayer, SCHOOL, starRecruitChance, recruitLevel, recruitOvr,
-  trainTeam, applyMatch, overnight, aiTraining,
+  trainTeam, applyMatch, overnight, aiTraining, opponentLearning,
 } from '../team/school.ts';
 import { bracketOrder, leagueOutlook, roundRobin, standings, roundName, BYE } from './competition.ts';
 import type { Outlook } from './competition.ts';
 import { DATASETS, SUCCESSION, buildSchool, enrollOriginals, seasonPart } from '../team/dataset.ts';
 import { keyMoments, playerRating } from '../match/review.ts';
 import { aiStaffEffects, hireBlock, makeCandidates, staffEffects, starterStaff } from '../coach/staff.ts';
-import { addMorale, dropPromises, moraleAfterMatch, moraleAfterTraining, moraleOvernight, rollEvent, settleMinutePromises, settleResultPromises, tacticKey } from '../team/people.ts';
+import { MORALE, addMorale, dropPromises, moraleAfterMatch, moraleAfterTraining, moraleOvernight, rollEvent, settleMinutePromises, settleResultPromises, tacticKey } from '../team/people.ts';
 import type { TacticPick } from '../team/people.ts';
 import type { Rng } from '../rng.ts';
 import type { Game } from '../match/engine.ts';
@@ -558,7 +558,16 @@ function playMatch(state: Career, ctx: DayContext, home: string, away: string, o
   if (home === state.userTeamId || away === state.userTeamId) {
     // 준비는 그 경기로 끝난다. 그 상대를 위해 건 집중 마크도 푼다 (다른 학교 선수를 계속 마크하지 않게).
     const opp = home === state.userTeamId ? away : home;
-    delete state.prep?.[opp];
+    if (official) delete state.prep?.[opp];
+    else {
+      // 다음 공식전 상대와 연습 경기를 하면 상대 분석 하루치를 얻는다
+      const up = upcomingOfficial(state);
+      if (up && up.opponentId === opp && up.daysUntil > 0) {
+        const days = Math.min(PREPARATION.maxDays, (state.prep?.[opp] ?? 0) + PRACTICE.scoutDays);
+        state.prep = { ...state.prep, [opp]: days };
+        ctx.report.practiceScout = { opponent: state.teams[opp].name, days };
+      }
+    }
     delete state.teams[state.userTeamId].tactics.denyPlayerId;
     delete state.teams[state.userTeamId].tactics.denyDefenderId;
   }
@@ -1141,6 +1150,48 @@ export function prepareUserMatch(state: Career): UserMatch | null {
 // 하루를 진행한다.
 //   decision.program / decision.intensity : 오늘의 팀 훈련 (school.ts의 PROGRAMS, INTENSITY)
 //   decision.match                        : prepareUserMatch로 만들어 직접 지휘한 경기
+// ---------- 연습 경기 상대 고르기 ----------
+// 연습 경기 날에는 정해진 상대 대신 현 안의 가장 강한 학교·가장 약한 학교, 대진이 나왔으면 다음 공식전 상대와 붙을 수 있다.
+// 강한 상대는 경기 경험이 크고(opponentLearning) 이기면 사기가 크게 오르지만, 지면 조금 떨어진다. 약한 상대는 그 반대다.
+// 다음 공식전 상대와 붙으면 상대 분석 하루치(scoutDays)를 얻는다
+export const PRACTICE = { scoutDays: 1 };
+export interface PracticeOption {
+  id: string; name: string; overall: number;
+  learn: number; // 경기 경험 배율
+  win: number; lose: number; // 이기거나 졌을 때의 팀 사기 변화
+  scheduled: boolean; // 원래 정해진 상대
+  scout: boolean; // 다음 공식전 상대 (분석 하루치)
+}
+export function practiceOptions(state: Career): PracticeOption[] {
+  const day = state.calendar[state.dayIndex];
+  if (state.finished || day?.type !== 'practice' || !day.opponentId) return [];
+  const me = state.userTeamId;
+  const ours = teamOverall(state.teams[me]);
+  const scheduled = day.scheduled ?? day.opponentId;
+  const pool = state.regionIds.filter((id) => id !== me && state.teams[id]).map((id) => ({ id, ov: teamOverall(state.teams[id]) }));
+  const ranked = [...pool].sort((a, b) => b.ov - a.ov);
+  const up = upcomingOfficial(state);
+  const scoutId = up && up.daysUntil > 0 && state.teams[up.opponentId] ? up.opponentId : null;
+  const ids = [...new Set([scheduled, ranked[0]?.id, ranked[ranked.length - 1]?.id, scoutId].filter((x): x is string => !!x))];
+  return ids.map((id) => {
+    const overall = teamOverall(state.teams[id]);
+    const surprise = clamp((overall - ours) / MORALE.expectGap, -1, 1);
+    return {
+      id, name: state.teams[id].name, overall, learn: opponentLearning(overall, ours),
+      win: MORALE.win * (1 + surprise), lose: MORALE.loss * (1 - surprise),
+      scheduled: id === scheduled, scout: id === scoutId,
+    };
+  });
+}
+// 오늘 연습 경기 상대를 바꾼다. 후보가 아니면 false
+export function pickPractice(state: Career, id: string) {
+  const day = state.calendar[state.dayIndex];
+  if (!practiceOptions(state).some((o) => o.id === id)) return false;
+  day.scheduled ??= day.opponentId;
+  day.opponentId = id;
+  return true;
+}
+
 // 다음 공식전과 준비 상황. 대진이 아직 정해지지 않았으면 null
 export function upcomingOfficial(state: Career): PrepInfo | null {
   const next = state.calendar.findIndex((d, i) => i >= state.dayIndex && d.type === 'official');
