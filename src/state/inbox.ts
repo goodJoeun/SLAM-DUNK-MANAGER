@@ -233,6 +233,22 @@ export function buildMessages(
   }
 
   // 부원들이 새 주장을 뽑았다
+  if (r.scrimmage) {
+    const s = r.scrimmage;
+    out.push({
+      ...when, kind: 'event', from: '코치진',
+      title: `자체 청백전 · 청팀 ${s.blue} : ${s.white} 백팀`,
+      summary: `가장 잘한 선수 ${s.mvp} · ${milestones(r.growth) || (r.growth.length ? `능력치 상승 ${r.growth.length}건` : '눈에 띄는 변화 없음')}`,
+      body: [
+        `청팀: ${s.blueNames.join(', ')}`,
+        `백팀: ${s.whiteNames.join(', ')}`,
+        `눈에 띈 선수: ${s.lines.join(' · ')}`,
+        `가장 잘한 ${josa(s.mvp, '은', '는')} 자신감이 붙었습니다. 모두 고르게 뛰어 경기 경험을 얻었고, 즐거운 하루라 부원들의 사기가 조금 올랐습니다.`,
+      ],
+      growth: r.growth,
+    });
+  }
+
   if (r.captain) {
     out.push({
       ...when, kind: 'event', from: '부원들', title: `새 주장 · ${r.captain}`, summary: `부원들이 ${josa(r.captain, "을", "를")} 주장으로 뽑았습니다. 선수 카드에서 바꿀 수 있습니다.`,

@@ -5,7 +5,7 @@
 // 입력을 처리할 때마다 다시 그리도록 알린다.
 import { useEffect, useReducer, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { careerRecord, createCareer, hireCoach, pickPractice, releaseCoach, today, playDay, playableSchoolIds, prepareUserMatch, toggleRecruitTarget } from '@/game/career/season';
+import { bookScrimmage, careerRecord, createCareer, hireCoach, pickPractice, releaseCoach, today, playDay, playableSchoolIds, prepareUserMatch, toggleRecruitTarget } from '@/game/career/season';
 import { setLineup, upgradeCareer } from '@/game/team/school';
 import { appointCaptain, meetPlayer, resolveEvent } from '@/game/team/people';
 import type { DayDecision } from '@/game/career/season';
@@ -430,7 +430,7 @@ function trainDay(S: GameState, program: ProgramKey = S.program) {
   // 한 해가 끝난 날은 연말 평가가 뜨므로 따로 알리지 않는다
   if (report && !report.yearEnd) {
     const done = report.training;
-    const plan = !done ? '훈련'
+    const plan = report.scrimmage ? `자체 청백전 · 청팀 ${report.scrimmage.blue} : ${report.scrimmage.white} 백팀` : !done ? '훈련'
       : done.program === 'rest' || done.program === 'scout' ? PROGRAMS[done.program].label
         : `${PROGRAMS[done.program].label} 훈련 · ${INTENSITY[done.intensity].label}`;
     noteDay(S, { title: `${report.day}일째 · ${plan}`, condBefore, growth: report.growth, injuries: report.injuries, scout: report.scout });
@@ -706,6 +706,11 @@ const actions = {
   practice({ S }: Ctx, id: string) {
     if (S.match) return;
     if (pickPractice(careerOf(S), id)) save(S);
+  },
+  // 대회 날 우리 경기가 없을 때: 자체 청백전을 잡거나(true), 잡아 둔 연습 경기·청백전을 취소한다(false)
+  scrimmage({ S }: Ctx, on: boolean) {
+    if (S.match) return;
+    if (bookScrimmage(careerOf(S), on)) save(S);
   },
   // 주장을 바꾼다 (people.ts appointCaptain)
   captain({ S }: Ctx, id: string) {

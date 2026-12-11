@@ -344,6 +344,8 @@ export interface CalendarDay {
   start?: CompetitionKey; // 이 날부터 새 대회의 현 예선이 시작된다
   opponentId?: string; // 연습 경기 상대
   scheduled?: string; // 감독이 상대를 바꿨으면 원래 정해져 있던 상대
+  friendly?: string; // 대회 날인데 우리 경기가 없어 감독이 잡은 연습 경기 상대
+  scrimmage?: boolean; // 대회 날인데 우리 경기가 없어 감독이 잡은 자체 청백전
 }
 
 // 선수별 공식전 누적 기록 (한 해)
@@ -542,6 +544,14 @@ export interface PrepInfo {
   reachDays: number; // 경기 전까지 남은 훈련일을 모두 써도 채울 수 있는 분석 일수 (경기 간격이 짧으면 최대치보다 적다)
 }
 
+// 자체 청백전 결과 (season.ts scrimmage)
+export interface ScrimmageReport {
+  blue: number; white: number; // 청팀·백팀 점수
+  blueNames: string[]; whiteNames: string[];
+  mvp: string; // 가장 잘한 선수 (사기가 조금 오른다)
+  lines: string[]; // 눈에 띈 선수들 ('정대만 24점')
+}
+
 export interface UserMatchInfo {
   label: string;
   official: boolean;
@@ -552,6 +562,8 @@ export interface UserMatchInfo {
 }
 
 export interface Today {
+  free?: boolean; // 대회 날인데 우리 경기가 없다: 연습 경기나 자체 청백전을 잡을 수 있다
+  scrimmage?: boolean; // 오늘 자체 청백전을 잡았다
   year: number;
   day: number;
   of: number;
@@ -605,8 +617,9 @@ export interface DayReport {
   injuries: InjuryEvent[];
   competitionEnd: CompetitionResult | null;
   scout: PrepInfo | null; // 오늘 상대 분석을 했으면 그 결과
-  practiceScout?: { opponent: string; days: number };
-  captain?: string; // 오늘 부원들이 새로 뽑은 주장의 이름 // 다음 공식전 상대와 연습 경기를 해서 얻은 분석
+  practiceScout?: { opponent: string; days: number }; // 다음 공식전 상대와 연습 경기를 해서 얻은 분석
+  captain?: string; // 오늘 부원들이 새로 뽑은 주장의 이름
+  scrimmage?: ScrimmageReport; // 오늘 치른 자체 청백전
   draw?: DrawInfo; // 오늘 일과 뒤에 다음 대회의 대진이 발표됐으면 그 내용
   yearEnd: YearSummary | null;
   farewell?: Farewell; // 오늘로 올해 내 팀의 경기가 모두 끝나 3학년이 은퇴했다

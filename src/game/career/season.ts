@@ -34,7 +34,7 @@ import type { Rng } from '../rng.ts';
 import type { Game } from '../match/engine.ts';
 import type {
   Award, AwardKind, CareerRecord, BoardRow, BoxTeam, CalendarDay, Career, Competition, CompetitionKey, CompetitionResult, DatasetKey, DayReport, DayType, Format, Group,
-  Farewell, FarewellLine, GameLine, Meeting, IntensityKey, Leader, LeaderKey, Match, NameStyle, Player, PrepInfo, DrawInfo, ProgramKey, Round, SeasonStat, Stage, Team, Today, TrainingChoice, UserMatchInfo, Prospect, YearReview, YearSummary,
+  Farewell, FarewellLine, GameLine, ScrimmageReport, Meeting, IntensityKey, Leader, LeaderKey, Match, NameStyle, Player, PrepInfo, DrawInfo, ProgramKey, Round, SeasonStat, Stage, Team, Today, TrainingChoice, UserMatchInfo, Prospect, YearReview, YearSummary,
 } from '../types.ts';
 
 // 직접 지휘하는 경기 (prepareUserMatch의 결과)
@@ -890,7 +890,8 @@ function userPairing(state: Career): { home: string; away: string; official: boo
   if (!day) return null;
   if (day.type === 'practice') return { home: me, away: day.opponentId!, official: false, label: '연습 경기' };
   if (day.type !== 'official') return null;
-  return officialPairing(state);
+  // 대회 날인데 우리 경기가 없으면 감독이 잡은 연습 경기를 한다
+  return officialPairing(state) ?? (day.friendly ? { home: me, away: day.friendly, official: false, label: '연습 경기' } : null);
 }
 
 // 대회 진행 상황으로 본 내 팀의 다음 공식전 대진 (대회 중이 아니거나 탈락했으면 null)
@@ -1128,6 +1129,8 @@ export function today(state: Career): Today | null {
     // 공식전 날인데 내 팀 경기가 없으면(탈락) 훈련일이 된다
     userTrains: !pairing && day.type !== 'graduation',
     userMatch,
+    free: freeDay(state) || undefined,
+    scrimmage: (freeDay(state) && day.scrimmage) || undefined,
   };
 }
 
@@ -1160,15 +1163,21 @@ export interface PracticeOption {
 }
 export function practiceOptions(state: Career): PracticeOption[] {
   const day = state.calendar[state.dayIndex];
-  if (state.finished || day?.type !== 'practice' || !day.opponentId) return [];
+  if (state.finished || !day) return [];
+  const free = freeDay(state);
+  if (!free && (day.type !== 'practice' || !day.opponentId)) return [];
+  if (free && friendlyBlock(state)) return [];
   const me = state.userTeamId;
   const ours = teamOverall(state.teams[me]);
-  const scheduled = day.scheduled ?? day.opponentId;
-  const pool = state.regionIds.filter((id) => id !== me && state.teams[id]).map((id) => ({ id, ov: teamOverall(state.teams[id]) }));
+  const scheduled = free ? null : day.scheduled ?? day.opponentId!;
+  const allowed = free ? freeRivals(state) : state.regionIds.filter((id) => id !== me && state.teams[id]);
+  const pool = allowed.map((id) => ({ id, ov: teamOverall(state.teams[id]) }));
   const ranked = [...pool].sort((a, b) => b.ov - a.ov);
+  const closest = [...pool].sort((a, b) => Math.abs(a.ov - ours) - Math.abs(b.ov - ours))[0];
   const up = upcomingOfficial(state);
-  const scoutId = up && up.daysUntil > 0 && state.teams[up.opponentId] ? up.opponentId : null;
-  const ids = [...new Set([scheduled, ranked[0]?.id, ranked[ranked.length - 1]?.id, scoutId].filter((x): x is string => !!x))];
+  const scoutId = up && up.daysUntil > 0 && allowed.includes(up.opponentId) ? up.opponentId : null;
+  // 대회 날에는 정해진 상대가 없으니 전력이 비슷한 학교를 하나 더 보여 준다
+  const ids = [...new Set([scheduled, ranked[0]?.id, free ? closest?.id : null, ranked[ranked.length - 1]?.id, scoutId, free ? day.friendly : null].filter((x): x is string => !!x))];
   return ids.map((id) => {
     const overall = teamOverall(state.teams[id]);
     const surprise = clamp((overall - ours) / MORALE.expectGap, -1, 1);
@@ -1179,13 +1188,88 @@ export function practiceOptions(state: Career): PracticeOption[] {
     };
   });
 }
-// 오늘 연습 경기 상대를 바꾼다. 후보가 아니면 false
+// 오늘 연습 경기 상대를 바꾼다 (대회 날이면 연습 경기를 잡는다). 후보가 아니면 false
 export function pickPractice(state: Career, id: string) {
   const day = state.calendar[state.dayIndex];
   if (!practiceOptions(state).some((o) => o.id === id)) return false;
+  if (freeDay(state)) {
+    day.friendly = id;
+    delete day.scrimmage;
+    return true;
+  }
   day.scheduled ??= day.opponentId;
   day.opponentId = id;
   return true;
+}
+
+// ---------- 대회 날의 연습 경기·자체 청백전 ----------
+// 대회 날인데 우리 경기가 없으면(탈락했거나 나가지 못한 대회, 부전승) 그날 경기가 없는 현 안의 학교와 연습 경기를 잡거나,
+// 우리 선수끼리 청팀·백팀으로 나눠 청백전을 할 수 있다. 잡지 않으면 평소처럼 훈련한다.
+// 연습 경기는 경기 경험이 훈련 하루보다 커서, 빈 날마다 잡으면 한 해 선수 평균 성장이 6.7 → 8.4로 너무 커졌다. 단계마다 1번이면 7.5 (scratch free-check3).
+// 다른 학교도 대회 기간이라 받아 주는 곳이 많지 않다는 뜻으로 일정 한 단계(현 예선, 전국 대회…)마다 friendlies번까지만 잡는다.
+// 청백전은 훈련 대신 모두가 고르게 뛰어 경기 경험을 얻는다 (벤치 선수가 뛸 기회). learn배만 배워 성장은 훈련 하루와 비슷하고(빈 날마다 하면 6.7 → 6.9), 즐거운 날이라 모두 사기가 조금 오른다(morale, 가장 잘한 선수는 mvpMorale 더)
+export const FREE_DAY = { friendlies: 1, scrimmageMin: 10, learn: 0.3, morale: 1, mvpMorale: 2 };
+// 오늘 연습 경기를 잡을 수 없는 이유 (잡을 수 있거나 이미 잡았으면 null)
+export function friendlyBlock(state: Career): string | null {
+  const day = state.calendar[state.dayIndex];
+  if (!freeDay(state) || day.friendly) return null;
+  return friendliesUsed(state) >= FREE_DAY.friendlies ? `이번 일정 단계(${day.phase})의 연습 경기 ${FREE_DAY.friendlies}번을 모두 치렀습니다. 다른 학교도 대회 중이라 더는 받아 주는 곳이 없습니다.` : null;
+}
+// 이번 일정 단계에서 이미 치른 연습 경기 수 (지나간 날에 남은 friendly 표시로 센다)
+export function friendliesUsed(state: Career) {
+  const phase = state.calendar[state.dayIndex]?.phase;
+  return state.calendar.filter((x, i) => i < state.dayIndex && x.phase === phase && x.friendly).length;
+}
+export function freeDay(state: Career) {
+  const day = state.calendar[state.dayIndex];
+  return !state.finished && day?.type === 'official' && !officialPairing(state);
+}
+// 오늘 대회 경기가 없는 현 안의 학교
+function freeRivals(state: Career) {
+  const c = state.comp;
+  const busy = new Set<string>();
+  if (c && c.stage === 'group') for (const g of c.groups ?? []) for (const p of g.schedule[c.groupPlayed] ?? []) p.forEach((id) => busy.add(id));
+  else if (c && c.stage === 'finalLeague' && c.league) for (const p of c.league.schedule[c.league.played] ?? []) p.forEach((id) => busy.add(id));
+  else if (c && ['knockout', 'playoff', 'national'].includes(c.stage)) c.bracket.forEach((id) => busy.add(id));
+  return state.regionIds.filter((id) => id !== state.userTeamId && state.teams[id] && !busy.has(id));
+}
+// 청백전을 할 수 없는 이유 (할 수 있으면 null)
+export function scrimmageBlock(state: Career): string | null {
+  if (!freeDay(state)) return '대회 날 우리 경기가 없을 때만 할 수 있습니다.';
+  const fit = state.teams[state.userTeamId].players.filter((p) => !p.injuredDays && !(state.retired && isRetired(p)));
+  if (fit.length < FREE_DAY.scrimmageMin) return `뛸 수 있는 선수가 ${FREE_DAY.scrimmageMin}명은 있어야 합니다 (지금 ${fit.length}명).`;
+  return null;
+}
+export function bookScrimmage(state: Career, on: boolean) {
+  const day = state.calendar[state.dayIndex];
+  if (on && scrimmageBlock(state)) return false;
+  if (!freeDay(state)) return false;
+  if (on) { day.scrimmage = true; delete day.friendly; } else { delete day.scrimmage; delete day.friendly; }
+  return true;
+}
+// 청백전: 실력 순으로 지그재그로 나눠(1·4·5·8… / 2·3·6·7…) 두 팀을 만들고 한 경기를 치른다
+function scrimmage(state: Career, ctx: DayContext, team: Team): ScrimmageReport {
+  const fit = team.players.filter((p) => !p.injuredDays && !(state.retired && isRetired(p))).sort((a, b) => overall(b) - overall(a));
+  const sides: Player[][] = [[], []];
+  fit.forEach((p, i) => sides[[0, 1, 1, 0][i % 4]].push(p));
+  const tactics = { ...team.tactics, keyPlayerId: null, denyPlayerId: null, denyDefenderId: null };
+  const half = (players: Player[], name: string, key: string): Team => ({ ...team, id: `${team.id}:${key}`, name, players: [...players], lineup: undefined, tactics });
+  const blue = half(sides[0], '청팀', 'blue');
+  const white = half(sides[1], '백팀', 'white');
+  setLineup(blue);
+  setLineup(white);
+  const g = simulateGame(blue, white, { seed: ctx.rng.int(0, 2 ** 31) });
+  // 경기 경험은 훈련보다 커서(모든 능력치가 조금씩 오른다), 그대로 두면 빈 날마다 청백전이 정답이 된다. learn배만 배워 훈련 하루와 비슷하게 맞춘다
+  const level = teamOverall(team);
+  const results = [applyMatch(ctx.rng, team, g.box[0], level, false, FREE_DAY.learn), applyMatch(ctx.rng, team, g.box[1], level, false, FREE_DAY.learn)];
+  for (const p of fit) addMorale(p, FREE_DAY.morale);
+  for (const r of results) { ctx.report.growth.push(...r.growth); ctx.report.injuries.push(...r.injuries); }
+  const everyone = g.box.flatMap((b) => b.players).filter((p) => p.sec > 0);
+  const mvp = everyone.reduce((x, y) => (playerRating(y) > playerRating(x) ? y : x));
+  const star = team.players.find((p) => p.id === mvp.id);
+  if (star) addMorale(star, FREE_DAY.mvpMorale);
+  const lines = [...everyone].sort((a, b) => b.pts - a.pts).slice(0, 3).map((p) => `${p.name} ${p.pts}점 ${p.orb + p.drb}리바운드 ${p.ast}어시스트`);
+  return { blue: g.score.home, white: g.score.away, blueNames: sides[0].map((p) => p.name), whiteNames: sides[1].map((p) => p.name), mvp: mvp.name, lines };
 }
 
 // 다음 공식전과 준비 상황. 대진이 아직 정해지지 않았으면 null
@@ -1226,6 +1310,10 @@ export function playDay(state: Career, decision: DayDecision = {}): DayReport | 
     if (state.results.length > before) report.competitionEnd = state.results[state.results.length - 1];
   }
   if (day.type === 'practice') report.practice = playMatch(state, ctx, state.userTeamId, day.opponentId!, false);
+  // 대회 날에 잡은 연습 경기 (상대가 오늘 대회 경기를 치렀으면 하지 않는다)
+  else if (day.type === 'official' && day.friendly && !ctx.played.has(state.userTeamId) && !ctx.played.has(day.friendly)) {
+    report.practice = playMatch(state, ctx, state.userTeamId, day.friendly, false);
+  } else delete day.friendly; // 치르지 못한 연습 경기는 횟수에 넣지 않는다
 
   // 경기가 없는 팀은 훈련한다. AI는 경기 전날이면 컨디션을 조절한다.
   const tomorrow = state.calendar[state.dayIndex + 1];
@@ -1238,6 +1326,10 @@ export function playDay(state: Career, decision: DayDecision = {}): DayReport | 
       ? { program: decision.program, intensity: decision.intensity ?? 'normal' }
       : aiTraining(ctx.rng, team, matchTomorrow, mine);
     if (mine && state.forcedRest) choice = { program: 'rest', intensity: 'normal' }; // 사건의 결과로 오늘은 쉰다
+    else if (mine && day.scrimmage && !scrimmageBlock(state)) {
+      report.scrimmage = scrimmage(state, ctx, team); // 훈련 대신 청백전
+      continue;
+    }
     const coach = mine ? staffEffects(state.staff ?? []) : aiStaffEffects(team.prestige);
     const result = trainTeam(ctx.rng, team, choice.program, choice.intensity, { camp: day.camp, skip: mine && state.retired ? isRetired : undefined, coach });
     if (mine) {

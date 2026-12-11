@@ -1,4 +1,4 @@
-import { GOAL_LABEL, rivalPrep, tacticsRead, PREPARATION, SEASON, campaignYears, finishFlags, knownOpponents, prepProgress, seasonGoal, today, userHasBye, userMatchDays, RECRUITING, TRUST, grudgeOf, practiceOptions, PRACTICE } from '@/game/career/season';
+import { GOAL_LABEL, rivalPrep, tacticsRead, PREPARATION, SEASON, campaignYears, finishFlags, knownOpponents, prepProgress, seasonGoal, today, userHasBye, userMatchDays, RECRUITING, TRUST, grudgeOf, practiceOptions, PRACTICE, FREE_DAY, friendlyBlock, friendliesUsed, scrimmageBlock } from '@/game/career/season';
 import { PROGRAMS, INTENSITY, teamOverall } from '@/game/team/school';
 import type { Career, Team, Today } from '@/game/types';
 import type { Act, PlayingState } from '@/state/useGame';
@@ -118,13 +118,16 @@ function PromiseNotice({ c, act }: { c: Career; act: Act }) {
 }
 
 // 연습 경기 상대 고르기: 정해진 상대 대신 현에서 가장 강한·약한 학교, 다음 공식전 상대와 붙을 수 있다 (season.ts practiceOptions)
-function PracticePicker({ c, act, current }: { c: PlayingState['career']; act: Act; current: string }) {
+function PracticePicker({ c, act, current, d, free = false }: { c: PlayingState['career']; act: Act; current: string | null; d: Today; free?: boolean }) {
   const opts = practiceOptions(c);
-  if (opts.length < 2) return null;
+  if (opts.length < (free ? 1 : 2)) return null;
   const signed = (x: number) => (Math.round(x) > 0 ? `+${Math.round(x)}` : `${Math.round(x)}`);
   return (
     <div className="practice-pick">
-      <p style={{ margin: 0 }}><b>연습 상대 고르기</b> <span className="muted">강한 상대일수록 경기 경험이 크고 이기면 사기가 크게 오릅니다. 약한 상대에게 지면 사기가 크게 떨어집니다</span></p>
+      <p style={{ margin: 0 }}>
+        <b>{free && !current ? '연습 경기 잡기' : '연습 상대 고르기'}</b>{' '}
+        <span className="muted">{free ? `오늘 대회 경기가 없는 현 안의 학교입니다. 일정 한 단계마다 ${FREE_DAY.friendlies}번까지 잡을 수 있습니다 (지금 ${friendliesUsed(c)}번). ` : ''}강한 상대일수록 경기 경험이 크고 이기면 사기가 크게 오릅니다. 약한 상대에게 지면 사기가 크게 떨어집니다</span>
+      </p>
       <div className="practice-opts" role="radiogroup" aria-label="연습 경기 상대">
         {opts.map((o) => (
           <button key={o.id} role="radio" aria-checked={o.id === current} className={`btn ${o.id === current ? 'primary' : ''}`} onClick={() => act('practice', o.id)}>
@@ -140,6 +143,31 @@ function PracticePicker({ c, act, current }: { c: PlayingState['career']; act: A
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+// 대회 날인데 우리 경기가 없을 때: 연습 경기를 잡거나 자체 청백전을 할 수 있다. 아무것도 잡지 않으면 평소처럼 훈련한다
+function FreeDayPanel({ c, act, d }: { c: Career; act: Act; d: Today }) {
+  const friendly = friendlyBlock(c);
+  const scrim = scrimmageBlock(c);
+  return (
+    <div className="free-day">
+      <p style={{ margin: 0 }}>
+        <b>오늘은 우리 경기가 없습니다.</b>{' '}
+        <span className="muted">다른 학교들의 대회 경기가 열리는 날입니다. 연습 경기를 잡거나 자체 청백전을 할 수 있고, 잡지 않으면 평소처럼 훈련합니다.</span>
+      </p>
+      {friendly ? <p className="hint" style={{ margin: 0 }}>{friendly}</p> : <PracticePicker c={c} act={act} current={null} d={d} free />}
+      <div className="free-scrim">
+        <span style={{ flex: 1, minWidth: 200 }}>
+          <b>자체 청백전</b>{' '}
+          <span className="muted">부원들을 청팀·백팀으로 나눠 한 경기를 합니다. 오늘 훈련 대신 모두가 고르게 뛰어 경기 경험을 얻고, 승패가 없어 사기가 떨어지지 않습니다. 벤치 선수들에게 좋은 기회입니다.</span>
+        </span>
+        {d.scrimmage
+          ? <><span className="pill club">오늘 청백전 예정</span><button className="btn small ghost" onClick={() => act('scrimmage', false)}>취소</button></>
+          : <button className="btn small primary" disabled={!!scrim} title={scrim ?? '오늘 훈련 대신 청백전을 합니다. 날짜는 \'계속\'을 눌러야 넘어갑니다'} onClick={() => act('scrimmage', true)}>청백전 하기</button>}
+      </div>
+      {scrim && !d.scrimmage && <p className="hint" style={{ margin: 0 }}>{scrim}</p>}
     </div>
   );
 }
@@ -180,7 +208,12 @@ function NextMatchPanel({ S, act, d, team }: { S: PlayingState; act: Act; d: Tod
         {m.official && tacticsRead(S.career).bonus > 0 && (
           <p style={{ textAlign: 'center' }}><span className="pill bad" title="같은 공격 중심·수비를 되풀이해 상대가 대비해 왔습니다. 전술 화면에서 공격 중심이나 수비를 바꾸면 풀립니다">전술이 읽힘 · 상대 능력치 +{tacticsRead(S.career).bonus.toFixed(1)}</span></p>
         )}
-        {!m.official && <PracticePicker c={c} act={act} current={m.opponentId} />}
+        {!m.official && <PracticePicker c={c} act={act} current={m.opponentId} d={d} free={d.free} />}
+        {d.free && !m.official && (
+          <p style={{ textAlign: 'center', margin: 0 }}>
+            <button className="btn small ghost" onClick={() => act('scrimmage', false)} title="잡아 둔 연습 경기를 취소하고 평소처럼 훈련합니다">연습 경기 취소 · 훈련하기</button>
+          </p>
+        )}
         <PromiseNotice c={c} act={act} />
         <OpponentBrief S={S} d={d} />
         <div className="row" style={{ justifyContent: 'center' }}>
@@ -218,7 +251,7 @@ function NextMatchPanel({ S, act, d, team }: { S: PlayingState; act: Act; d: Tod
     <Panel title="오늘" className="h-today" action={<button className="btn ghost small" onClick={() => act('screen', 'schedule')}>전체 일정</button>}>
       <PromiseNotice c={c} act={act} />
       <div className="kv">
-        <div><small>오늘의 훈련</small><b style={{ fontSize: 15 }}>{plan}</b></div>
+        <div><small>오늘의 훈련</small><b style={{ fontSize: 15 }}>{d.scrimmage ? '자체 청백전' : plan}</b></div>
         <div>
           <small>다음 경기</small>
           <b style={{ fontSize: 15 }}>
@@ -228,7 +261,7 @@ function NextMatchPanel({ S, act, d, team }: { S: PlayingState; act: Act; d: Tod
         </div>
         {d.camp && <div><small>특별 일정</small><b style={{ fontSize: 15 }}>여름 합숙</b><span className="muted">성장 ×1.4</span></div>}
       </div>
-      {d.type === 'official' && <p className="hint">오늘은 다른 학교들의 대회 경기가 열립니다. 우리 팀은 훈련합니다.</p>}
+      {d.free ? <FreeDayPanel c={c} act={act} d={d} /> : d.type === 'official' && <p className="hint">오늘은 다른 학교들의 대회 경기가 열립니다. 우리 팀은 훈련합니다.</p>}
       {d.daysToNextMatch == null && (
         <div className="notice" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <span style={{ flex: 1, minWidth: 200 }}>

@@ -326,9 +326,10 @@ export function trainTeam(rng: Rng, team: Team, program: ProgramKey, intensity: 
 export const opponentLearning = (opponentOverall: number, ours: number) => clamp(1 + (opponentOverall - ours) / 40, 0.7, 1.5);
 
 // 경기 후: 뛴 만큼 배운다. 강한 상대일수록, 공식전일수록 많이 배운다.
-export function applyMatch(rng: Rng, team: Team, boxTeam: BoxTeam, opponentOverall: number, official: boolean) {
+// scale: 경험치 배율 (자체 청백전은 훈련 하루와 비슷해지게 줄인다)
+export function applyMatch(rng: Rng, team: Team, boxTeam: BoxTeam, opponentOverall: number, official: boolean, scale = 1) {
   const report = { growth: [] as GrowthEvent[], injuries: [] as InjuryEvent[] };
-  const level = opponentLearning(opponentOverall, teamOverall(team)) * (official ? GROWTH.officialBonus : 1);
+  const level = opponentLearning(opponentOverall, teamOverall(team)) * (official ? GROWTH.officialBonus : 1) * scale;
   for (const line of boxTeam.players) {
     const p = team.players.find((x) => x.id === line.id);
     if (!p || !line.sec) continue;

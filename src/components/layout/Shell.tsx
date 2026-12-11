@@ -168,7 +168,7 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
   const training = S.program !== 'rest' && S.program !== 'scout';
   // 지친 채로 훈련을 이어 가려 할 때의 휴식 권고 (경기 전날은 기준을 높인다)
   const ceremony = d?.type === 'graduation'; // 졸업식 날: 훈련 없이 '계속'으로 졸업식을 치른다
-  const restAdvice = !d || d.userMatch || decision || !training || ceremony ? null
+  const restAdvice = !d || d.userMatch || decision || !training || ceremony || d.scrimmage ? null
     : cond < REST_ADVICE.low ? `컨디션 ${cond} · 휴식 권장`
       : d.daysToNextMatch === 1 && cond < REST_ADVICE.beforeMatch ? `내일 경기 · 컨디션 ${cond} · 휴식 권장` : null;
 
@@ -207,7 +207,7 @@ export default function Shell({ S, act, children }: ViewProps & { children: Reac
         title={decision ? '"오늘의 결정"을 먼저 골라야 하루가 넘어갑니다. 누르면 결정 창을 다시 엽니다' : d.userMatch ? '경기장으로 갑니다. 선발·전술을 확인한 뒤 1쿼터를 직접 시작합니다. 시작 전에는 홈으로 돌아올 수 있습니다. (단축키: 스페이스)' : restAdvice ? '컨디션이 낮으면 훈련 효율이 떨어지고 다치기 쉬우며, 경기력도 떨어집니다. 훈련 화면에서 휴식을 고를 수 있습니다. (단축키: 스페이스)' : '단축키: 스페이스'}
       >
         <span className="c-main">{d.userMatch ? '경기 준비' : decision ? '결정 필요' : ceremony ? '졸업식' : '계속'}<Icon name="next" /></span>
-        <small>{d.userMatch ? d.userMatch.label : decision ? '오늘의 결정을 먼저 고르세요' : ceremony ? '3학년을 떠나보냅니다' : restAdvice ?? `훈련: ${plan}`}</small>
+        <small>{d.userMatch ? d.userMatch.label : decision ? '오늘의 결정을 먼저 고르세요' : ceremony ? '3학년을 떠나보냅니다' : d.scrimmage ? '자체 청백전' : restAdvice ?? `훈련: ${plan}`}</small>
       </button>
     </>
   );
