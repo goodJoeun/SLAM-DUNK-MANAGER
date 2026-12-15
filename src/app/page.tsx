@@ -3,6 +3,8 @@ import GameLoader from '@/components/GameLoader';
 import { canIndex, description, siteName, siteUrl, title } from './site';
 
 const cover = siteUrl && new URL('/cover.webp', siteUrl).href;
+const google = '5WzgJM0x5WExz0OONzkTeSYiFhCr7du_JBcFtF7I94I';
+const additionalGoogle = process.env.GOOGLE_SITE_VERIFICATION?.trim();
 const naver = process.env.NAVER_SITE_VERIFICATION?.trim();
 
 export const metadata: Metadata = {
@@ -11,7 +13,7 @@ export const metadata: Metadata = {
   alternates: siteUrl && { canonical: siteUrl },
   robots: { index: canIndex, follow: canIndex },
   verification: canIndex ? {
-    google: process.env.GOOGLE_SITE_VERIFICATION?.trim(),
+    google: additionalGoogle && additionalGoogle !== google ? [google, additionalGoogle] : google,
     other: naver ? { 'naver-site-verification': naver } : undefined,
   } : undefined,
   openGraph: {
