@@ -3,14 +3,18 @@ import GameLoader from '@/components/GameLoader';
 import { canIndex, cover, description, pageMetadata, siteName, siteUrl, title } from './site';
 
 const google = '5WzgJM0x5WExz0OONzkTeSYiFhCr7du_JBcFtF7I94I';
-const additionalGoogle = process.env.GOOGLE_SITE_VERIFICATION?.trim();
-const naver = process.env.NAVER_SITE_VERIFICATION?.trim();
+const naver = '4ba5f3866d4e577be18f80a1ee516297196e22b4';
+
+function verificationTokens(primary: string, additional?: string) {
+  const value = additional?.trim();
+  return value && value !== primary ? [primary, value] : primary;
+}
 
 export const metadata: Metadata = {
   ...pageMetadata('/', title, description),
   verification: canIndex ? {
-    google: additionalGoogle && additionalGoogle !== google ? [google, additionalGoogle] : google,
-    other: naver ? { 'naver-site-verification': naver } : undefined,
+    google: verificationTokens(google, process.env.GOOGLE_SITE_VERIFICATION),
+    other: { 'naver-site-verification': verificationTokens(naver, process.env.NAVER_SITE_VERIFICATION) },
   } : undefined,
 };
 

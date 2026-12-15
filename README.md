@@ -15,7 +15,7 @@ npm run typecheck
 Vercel의 기본 운영 도메인(`*.vercel.app`)을 그대로 쓸 수 있습니다. 빌드할 때 [Vercel 시스템 환경 변수](https://vercel.com/docs/environment-variables/system-environment-variables)인 `VERCEL_PROJECT_PRODUCTION_URL`로 대표 주소를 정합니다. 이 값이 있고 `VERCEL_ENV=production`인 경우에만 색인을 허용합니다. 운영 페이지에 `noindex`가 보인다면 시스템 환경 변수가 빌드에 제공되는지 확인하세요.
 
 1. [Google Search Console](https://search.google.com/search-console/)에서 **URL 접두어** 속성으로, [네이버 서치어드바이저](https://searchadvisor.naver.com/)에서는 **웹마스터 도구**에서 같은 운영 주소를 등록합니다. 두 곳 모두 `https://`로 시작하는 전체 주소를 사용합니다.
-2. 각 서비스에서 HTML 태그로 소유 확인을 선택합니다. Google의 기본 확인 태그는 운영 홈페이지에 포함되므로 별도 설정이 필요 없습니다. Google 소유자를 추가하거나 네이버를 등록할 때는 발급된 태그의 `content` 값만 Vercel 프로젝트의 **Production** 환경 변수에 저장합니다. Google은 `GOOGLE_SITE_VERIFICATION`, 네이버는 `NAVER_SITE_VERIFICATION`입니다.
+2. 각 서비스에서 HTML 태그로 소유 확인을 선택합니다. Google과 네이버의 기본 확인 태그는 운영 홈페이지에 포함되어 있습니다. 확인 태그를 추가할 때만 발급된 태그의 `content` 값을 Vercel 프로젝트의 **Production** 환경 변수에 저장합니다. Google은 `GOOGLE_SITE_VERIFICATION`, 네이버는 `NAVER_SITE_VERIFICATION`입니다.
 3. 운영 배포 후 홈의 페이지 소스에서 확인 태그와 대표 주소(`canonical`)를 확인하고 두 서비스에서 소유 확인을 마칩니다. 확인 태그는 이후에도 유지합니다.
 4. 운영 주소 뒤에 `/sitemap.xml`을 붙여 열어 보고, [Google 사이트맵](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap?hl=ko)과 [네이버 요청 → 사이트맵 제출](https://searchadvisor.naver.com/guide/request-feed)에 등록합니다. 사이트맵에는 홈(`/`)과 게임 소개(`/about`)를 담습니다.
 
