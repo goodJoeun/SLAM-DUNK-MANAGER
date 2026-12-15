@@ -10,6 +10,7 @@ import type { Act, GameState } from '@/state/useGame';
 import { Crest, Icon, clubVars, usePhone } from '@/components/shared/ui';
 import { useDialog } from '@/components/shared/dialog';
 import FeedbackModal from '@/components/layout/FeedbackModal';
+import Cover from '@/components/layout/Cover';
 import { HistoryCard, historyTotals, rankHistory } from '@/components/shared/History';
 
 export default function TitleView({ S, act }: { S: GameState; act: Act }) {
@@ -109,12 +110,8 @@ export default function TitleView({ S, act }: { S: GameState; act: Act }) {
   );
 
   return (
-    <div className="cover">
-      <div className="cover-art" aria-hidden="true" />
-
-      <div className="cover-inner">
-        <h1 className="cover-title"><span className="ct-logo">SLAM DUNK</span> <span className="ct-sub">BASKETBALL MANAGER</span></h1>
-
+    <>
+      <Cover onFeedback={() => setFeedback(true)}>
         <nav className="cover-menu" aria-label="시작 메뉴">
           {/* 이 기기에 게임이 없으면 이어하기는 새로 시작 아래로 내린다 (새 기기에서 파일로 이어 할 때만 쓴다) */}
           {last && contMenu}
@@ -179,12 +176,8 @@ export default function TitleView({ S, act }: { S: GameState; act: Act }) {
             </div>
           )}
         </nav>
-
-        <footer className="cover-foot">
-          <span className="hide-phone">Tab으로 고르고 Enter로 결정 · </span>게임은 이 브라우저에 자동으로 저장됩니다 · <button type="button" className="cover-link" aria-haspopup="dialog" onClick={() => setFeedback(true)}>의견·버그 보내기</button>
-        </footer>
-      </div>
+      </Cover>
       {feedback && <FeedbackModal context={[['화면', '표지'], ['저장된 게임', `${saved}개`]]} onClose={() => setFeedback(false)} />}
-    </div>
+    </>
   );
 }

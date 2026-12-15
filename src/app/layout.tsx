@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from 'next';
+import type { Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { Barlow_Condensed } from 'next/font/google';
 // 방문 통계 (Vercel Web Analytics). Vercel에 배포된 곳에서만 보내고, 개발 서버에서는 보내지 않는다
@@ -12,10 +12,6 @@ import './theme.css'; // 게임풍 겉모습 (globals.css 위에 덧입힌다)
 
 // 숫자·제목용 글꼴: 전광판 같은 좁은 글꼴. 한글은 들어 있지 않아 숫자와 영문에만 쓰이고, 한글은 본문 글꼴로 나온다
 const display = Barlow_Condensed({ subsets: ['latin'], weight: ['600', '700', '800'], variable: '--font-display', display: 'swap' });
-
-export const metadata: Metadata = {
-  title: 'SLAM BASKETBALL MANAGER',
-};
 
 export const viewport: Viewport = {
   width: 'device-width',

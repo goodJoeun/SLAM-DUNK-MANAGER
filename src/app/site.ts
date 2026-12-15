@@ -1,0 +1,8 @@
+// VERCEL_URL은 배포마다 바뀐다. 미리보기에서도 대표 주소는 항상 운영 도메인을 쓴다.
+const domain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+export const siteUrl = domain ? new URL(`https://${domain}/`) : undefined;
+export const canIndex = !!siteUrl && process.env.VERCEL_ENV === 'production';
+
+export const siteName = '슬램덩크 매니저';
+export const title = `${siteName} · 농구 감독 시뮬레이션`;
+export const description = '슬램덩크 매니저는 브라우저에서 즐기는 고교 농구 감독 시뮬레이션 게임입니다. 5시즌 동안 선수를 훈련하고, 경기 중 전술과 라인업을 바꿔 전국 우승에 도전하세요.';
