@@ -1033,7 +1033,9 @@ button, select, summary, label, [role="tab"], tr.click, li.click, .bench-row, .m
   .cover-item.main { flex: 1.7 1 0; min-height: 62px; max-width: 380px; padding-block: 6px; }
   .cover-item.main b { font-size: 21px; }
   .cover-subs { flex: 2 1 0; flex-wrap: nowrap; max-width: 380px; }
-  .cover-foot { display: none; }
+  .cover-foot { position: absolute; top: 10px; right: 16px; }
+  .cover-foot .cover-intro, .cover-help { display: none; }
+  .cover-foot .cover-about { display: inline-block; background: rgb(0 0 0 / 75%); padding: 7px 12px; border-radius: 8px; }
   .cover-loading { min-height: 62px; }
 }
 

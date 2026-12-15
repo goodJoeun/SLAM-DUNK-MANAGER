@@ -15,10 +15,11 @@ export default function Cover({ children, onFeedback }: { children?: ReactNode; 
         )}
         <footer className="cover-foot">
           <p className="cover-intro"><strong>슬램덩크 매니저</strong>에서 고교 농구팀의 감독이 되어 선수를 키우고 전국 우승에 도전하세요.</p>
-          <span data-nosnippet="">
-            <span className="hide-phone">Tab으로 고르고 Enter로 결정 · </span>게임은 이 브라우저에 자동으로 저장됩니다
-            {onFeedback && <> · <button type="button" className="cover-link" aria-haspopup="dialog" onClick={onFeedback}>의견·버그 보내기</button></>}
+          <span className="cover-help" data-nosnippet="">
+            <span className="hide-phone">Tab으로 고르고 Enter로 결정 · </span>이 브라우저에 자동 저장 ·{' '}
           </span>
+          <a className="cover-link cover-about" href="/about">게임 소개</a>
+          {onFeedback && <span className="cover-help" data-nosnippet=""> · <button type="button" className="cover-link" aria-haspopup="dialog" onClick={onFeedback}>의견·버그 보내기</button></span>}
         </footer>
       </div>
     </main>
